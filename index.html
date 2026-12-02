@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es" data-theme="auto" data-letra="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- El nombre de la app está en js/config.js; este título es solo el inicial -->
+  <title>日本語の道</title>
+  <meta name="description" content="Aprende japonés para el nivel N5, paso a paso y sin presión.">
+  <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1d1b18" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/iconos/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/iconos/icono-180.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/componentes.css">
+  <link rel="stylesheet" href="css/pantallas.css">
+  <link rel="stylesheet" href="css/imprimir.css" media="print">
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <header class="cabecera no-imprimir">
+    <a href="#/hoy" class="marca" aria-label="Inicio">
+      <span class="marca-sello" aria-hidden="true">道</span>
+      <span id="marca-nombre" lang="ja">日本語の道</span>
+    </a>
+  </header>
+
+  <!-- Navegación: en el celular es una barra fija abajo; en el computador, arriba -->
+  <nav class="nav-principal no-imprimir" aria-label="Secciones">
+    <a href="#/hoy" data-tab="hoy"><span class="nav-icono" data-icono="hoy"></span><span>Hoy</span></a>
+    <a href="#/camino" data-tab="camino"><span class="nav-icono" data-icono="camino"></span><span>Camino</span></a>
+    <a href="#/practica" data-tab="practica"><span class="nav-icono" data-icono="practica"></span><span>Practicar</span></a>
+    <a href="#/libreta" data-tab="libreta"><span class="nav-icono" data-icono="libreta"></span><span>Libreta</span></a>
+    <a href="#/mas" data-tab="mas"><span class="nav-icono" data-icono="mas"></span><span>Más</span></a>
+  </nav>
+
+  <!-- Aviso de versión nueva (lo muestra js/app.js) -->
+  <div id="actualizar" class="barra-actualizar no-imprimir" hidden>
+    <button type="button">Hay una versión nueva. Toca para actualizar</button>
+  </div>
+
+  <main id="principal" tabindex="-1">
+    <noscript><p class="pantalla">Esta app necesita JavaScript activado.</p></noscript>
+  </main>
+
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+  <!--
+    Los scripts se cargan EN ORDEN con <script> normales (no módulos), para
+    que la app funcione también abriendo este archivo con doble clic.
+    Primero la configuración, luego las herramientas, los datos, la lógica,
+    las pantallas y por último app.js, que arranca todo.
+  -->
+  <script src="js/config.js"></script>
+  <script src="js/fechas.js"></script>
+  <script src="js/romaji.js"></script>
+  <script src="js/srs.js"></script>
+  <!-- Datos (contenido): se pueden editar sin tocar la lógica -->
+  <script src="js/datos/kana-hiragana.js"></script>
+  <script src="js/datos/kana-katakana.js"></script>
+  <script src="js/datos/trazos.js"></script>
+  <script src="js/datos/palabras.js"></script>
+  <script src="js/datos/camino.js"></script>
+  <script src="js/datos/lecciones-escritura.js"></script>
+  <script src="js/datos/lecciones-hiragana.js"></script>
+  <script src="js/datos/lecciones-katakana.js"></script>
+  <script src="js/datos/lecciones-pronunciacion.js"></script>
+  <script src="js/datos/sellos.js"></script>
+  <!-- Lógica -->
+  <script src="js/kana.js"></script>
+  <script src="js/progreso.js"></script>
+  <script src="js/avance.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/voz.js"></script>
+  <script src="js/trazos-vista.js"></script>
+  <script src="js/sellos-svg.js"></script>
+  <script src="js/logros.js"></script>
+  <script src="js/ejercicios.js"></script>
+  <!-- Pantallas -->
+  <script src="js/pantallas/comunes.js"></script>
+  <script src="js/pantallas/bienvenida.js"></script>
+  <script src="js/pantallas/hoy.js"></script>
+  <script src="js/pantallas/camino.js"></script>
+  <script src="js/pantallas/leccion.js"></script>
+  <script src="js/pantallas/practica.js"></script>
+  <script src="js/pantallas/libreta.js"></script>
+  <script src="js/pantallas/ajustes.js"></script>
+  <script src="js/pantallas/imprimir.js"></script>
+  <script src="js/pantallas/ayuda.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    // Íconos de la barra de navegación (se dibujan con App.ui.icon)
+    document.querySelectorAll('.nav-icono').forEach(function (el) {
+      el.appendChild(App.ui.icon(el.getAttribute('data-icono'), 22));
+    });
+  </script>
+</body>
+</html>

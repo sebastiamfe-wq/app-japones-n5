@@ -1,0 +1,258 @@
+/*
+ * base.css — Colores, letras y estructura general.
+ *
+ * Orden de los archivos CSS:
+ *   base.css        variables, tipografía, estructura (este archivo)
+ *   componentes.css botones, tarjetas, ejercicios, trazos, sellos…
+ *   pantallas.css   detalles de cada pantalla
+ *   imprimir.css    solo para imprimir
+ */
+
+/* ------------------------------------------------------------------
+ * FUENTE JAPONESA INCLUIDA
+ * @font-face declara una fuente que viene en un archivo del proyecto.
+ * "font-display: swap" muestra primero la fuente del sistema y cambia a la
+ * nuestra cuando termina de cargar (así nunca se ve texto invisible).
+ * ------------------------------------------------------------------ */
+@font-face {
+  font-family: 'Noto Sans JP App';
+  src: url('../fonts/NotoSansJP-app.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Sans JP App';
+  src: url('../fonts/NotoSansJP-app-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------
+ * VARIABLES (custom properties)
+ * Se definen en :root (la raíz del documento) con dos guiones: --color-x.
+ * Luego se usan con var(--color-x). Ventaja: para el modo oscuro solo
+ * cambiamos los valores de las variables, no cada regla.
+ * ------------------------------------------------------------------ */
+:root {
+  --papel: #f6f1e7;          /* fondo tipo washi */
+  --papel-2: #fbf8f2;        /* tarjetas */
+  --papel-3: #efe7d8;        /* zonas hundidas */
+  --tinta: #2b2622;          /* texto principal */
+  --tinta-suave: #5f564d;    /* texto secundario (contraste 6:1 sobre el papel) */
+  --linea: #dcd1bf;
+  --bermellon: #b5382a;      /* acento, como la tinta de los sellos hanko */
+  --bermellon-claro: #f3ddd6;
+  --indigo: #2f4a6d;
+  --verde: #46663a;
+  --verde-claro: #e3ecd9;
+  --arena: #f1e6cf;          /* fondo de "repasemos": cálido, nunca rojo */
+  --ciruela: #7a3b5c;
+  --sombra: 0 1px 2px rgba(60, 45, 30, .08), 0 4px 14px rgba(60, 45, 30, .06);
+  --radio: 14px;
+  --ancho: 42rem;            /* ancho máximo del contenido */
+  --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fuente-jp: 'Noto Sans JP App', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+  --nav-alto: 64px;
+  color-scheme: light;       /* le dice al navegador que los controles nativos sean claros */
+}
+
+/* Modo oscuro: los mismos nombres con otros valores.
+ * @media (prefers-color-scheme: dark) se activa si el dispositivo está en
+ * modo oscuro. Lo aplicamos solo si el ajuste es "auto". */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --papel: #1c1a17; --papel-2: #25221e; --papel-3: #2d2924;
+    --tinta: #ede6da; --tinta-suave: #bdb3a5; --linea: #3d3730;
+    --bermellon: #e8796a; --bermellon-claro: #3c2621;
+    --indigo: #9fb6d6; --verde: #a9c690; --verde-claro: #27301f; --arena: #352e22; --ciruela: #d6a0bd;
+    --sombra: 0 1px 2px rgba(0, 0, 0, .3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="oscuro"] {
+  --papel: #1c1a17; --papel-2: #25221e; --papel-3: #2d2924;
+  --tinta: #ede6da; --tinta-suave: #bdb3a5; --linea: #3d3730;
+  --bermellon: #e8796a; --bermellon-claro: #3c2621;
+  --indigo: #9fb6d6; --verde: #a9c690; --verde-claro: #27301f; --arena: #352e22; --ciruela: #d6a0bd;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}
+
+/* Tamaño de letra elegido en Ajustes. Todo se mide en "rem" (múltiplos
+ * del tamaño de la raíz), así que al cambiar este valor crece todo junto. */
+html { font-size: 100%; background-color: var(--papel); }
+html[data-letra="grande"] { font-size: 112.5%; }
+html[data-letra="muy-grande"] { font-size: 125%; }
+
+/* ------------------------------------------------------------------
+ * BASE
+ * box-sizing: border-box hace que el ancho de una caja incluya su
+ * relleno y su borde: así los tamaños son más fáciles de calcular.
+ * ------------------------------------------------------------------ */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--fuente);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--tinta);
+  background-color: var(--papel);
+  /* Textura de papel washi: un SVG pequeño con "ruido" (feTurbulence),
+   * escrito directamente aquí como data: URL. Es muy sutil a propósito. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  /* Deja espacio abajo para la barra de navegación del celular.
+   * env(safe-area-inset-bottom) es el borde "seguro" de los iPhone sin botón. */
+  padding-bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom, 0px) + 1rem);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Todo texto marcado como japonés (lang="ja") usa la fuente japonesa.
+ * :lang(ja) es un selector que encuentra elementos por su idioma. */
+:lang(ja) { font-family: var(--fuente-jp); }
+
+h1, h2, h3 { line-height: 1.25; font-weight: 700; }
+/* clamp(mínimo, preferido, máximo): el tamaño crece con el ancho de la
+ * pantalla (vw = 1 % del ancho) pero sin pasar de los límites. */
+h1 { font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem); margin: .25rem 0 .75rem; }
+h2 { font-size: 1.25rem; margin: 1.75rem 0 .5rem; }
+h3 { font-size: 1.05rem; margin: 1.25rem 0 .4rem; }
+p { margin: .5rem 0; }
+a { color: var(--indigo); text-underline-offset: 3px; }
+strong { font-weight: 700; }
+img, svg { max-width: 100%; }
+
+/* ------------------------------------------------------------------
+ * ACCESIBILIDAD
+ * :focus-visible solo se activa cuando se navega con teclado (no al tocar
+ * con el dedo), así el contorno se ve cuando hace falta.
+ * ------------------------------------------------------------------ */
+:focus-visible {
+  outline: 3px solid var(--indigo);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+h1:focus { outline: none; } /* el título recibe foco al cambiar de pantalla, no hace falta marcarlo */
+
+/* Oculto a la vista, pero lo lee un lector de pantalla */
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0;
+}
+
+/* Enlace "Saltar al contenido": invisible hasta que recibe foco con Tab */
+.saltar {
+  position: absolute; left: 1rem; top: -4rem; z-index: 50;
+  background: var(--papel-2); padding: .5rem 1rem; border-radius: 8px;
+}
+.saltar:focus { top: .5rem; }
+
+/* prefers-reduced-motion: si la persona pidió menos movimiento en su
+ * sistema, quitamos animaciones y transiciones. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-delay: 0s !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * ESTRUCTURA: cabecera, contenido y barra de navegación
+ * ------------------------------------------------------------------ */
+.cabecera {
+  display: flex;            /* flex: pone los hijos en fila y los alinea */
+  align-items: center;
+  justify-content: center;
+  padding: .75rem 1rem .9rem;
+  position: relative;
+}
+/* Detalle tradicional: una franja muy suave de seigaiha (olas) bajo la
+ * cabecera. Es un SVG repetido como fondo. */
+.cabecera::after {
+  content: '';
+  position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
+  opacity: .35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cg fill='none' stroke='%23b5382a' stroke-width='.8'%3E%3Cpath d='M0 8a8 8 0 0 1 16 0M3 8a5 5 0 0 1 10 0M6 8a2 2 0 0 1 4 0'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 16px 8px;
+}
+.marca {
+  display: inline-flex; align-items: center; gap: .5rem;
+  color: var(--tinta); text-decoration: none; font-size: 1.1rem; font-weight: 700; letter-spacing: .05em;
+}
+.marca-sello {
+  display: inline-grid; place-items: center;
+  width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--bermellon); color: var(--papel-2);
+  font-family: var(--fuente-jp); font-size: 1.05rem; font-weight: 700;
+  transform: rotate(-6deg);
+}
+
+main {
+  max-width: var(--ancho);
+  margin: 0 auto;            /* "auto" a los lados centra la caja */
+  padding: 0 16px;
+}
+main:focus { outline: none; }
+.pantalla { padding: 1rem 0 2rem; }
+
+/* Barra de navegación fija abajo (celular) */
+.nav-principal {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: grid;            /* grid: rejilla; aquí 5 columnas iguales */
+  grid-template-columns: repeat(5, 1fr);
+  background: var(--papel-2);
+  border-top: 1px solid var(--linea);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.nav-principal a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: var(--nav-alto);
+  color: var(--tinta-suave); text-decoration: none; font-size: .78rem;
+}
+.nav-principal a[aria-current="page"] { color: var(--bermellon); font-weight: 700; }
+.nav-principal a[aria-current="page"] .nav-icono::after {
+  content: ''; display: block; width: 6px; height: 6px; margin: 2px auto 0; border-radius: 50%; background: var(--bermellon);
+}
+.nav-icono { display: block; line-height: 0; }
+body.sin-nav .nav-principal { display: none; }
+body.sin-nav { padding-bottom: 1rem; }
+
+/* En pantallas anchas (computador o tableta) la navegación pasa arriba.
+ * @media (min-width: …) aplica estas reglas solo desde ese ancho. */
+@media (min-width: 760px) {
+  body { padding-bottom: 2rem; }
+  .nav-principal {
+    position: sticky;        /* sticky: se queda pegada arriba al hacer scroll */
+    top: 0; bottom: auto;
+    display: flex; justify-content: center; gap: .5rem;
+    border-top: 0; border-bottom: 1px solid var(--linea);
+    background: color-mix(in srgb, var(--papel) 92%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  .nav-principal a { flex-direction: row; gap: .4rem; min-height: 48px; padding: 0 1rem; font-size: .95rem; }
+  .nav-principal a[aria-current="page"] .nav-icono::after { display: none; }
+  .nav-principal a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--bermellon); }
+}
+
+/* Aviso breve (toast) */
+.aviso {
+  position: fixed; left: 50%; bottom: calc(var(--nav-alto) + 1rem + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  transform: translate(-50%, 1rem);
+  max-width: min(92vw, 28rem);
+  background: var(--tinta); color: var(--papel);
+  padding: .75rem 1rem; border-radius: 12px; box-shadow: var(--sombra);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s, transform .25s;
+}
+.aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+@media (min-width: 760px) { .aviso { bottom: 2rem; } }
+
+/* Aviso de versión nueva */
+.barra-actualizar { position: sticky; top: 0; z-index: 30; padding: .5rem 16px; background: var(--indigo); }
+.barra-actualizar button {
+  display: block; width: 100%; max-width: var(--ancho); margin: 0 auto; min-height: 44px;
+  background: transparent; border: 0; color: var(--papel-2); font: inherit; font-weight: 700; cursor: pointer;
+}
+[hidden] { display: none !important; }

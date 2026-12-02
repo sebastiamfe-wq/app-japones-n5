@@ -1,0 +1,241 @@
+/*
+ * componentes.css — Piezas reutilizables: botones, tarjetas, barras,
+ * ejercicios, visor de trazos, sellos, diálogos…
+ */
+
+/* ------------------------------------------------------------------
+ * BOTONES
+ * min-height de 48px: tamaño cómodo para el dedo en el celular.
+ * ------------------------------------------------------------------ */
+.boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  min-height: 48px; padding: .6rem 1.2rem;
+  border: 1.5px solid var(--linea); border-radius: 999px; /* 999px = bordes de píldora */
+  background: var(--papel-2); color: var(--tinta);
+  font: inherit; font-weight: 600; text-decoration: none; text-align: center;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s, transform .1s;
+}
+.boton:hover { border-color: var(--tinta-suave); }
+.boton:active { transform: translateY(1px); }
+.boton:disabled { opacity: .5; cursor: default; }
+.boton.primario { background: var(--bermellon); border-color: var(--bermellon); color: var(--papel-2); }
+.boton.primario:hover { filter: brightness(1.05); }
+.boton.chico { min-height: 44px; padding: .4rem .9rem; font-size: .92rem; }
+.boton.discreto { background: transparent; border-color: transparent; color: var(--tinta-suave); text-decoration: underline; }
+.icono { flex: none; }
+
+.acciones { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; margin-top: 1.25rem; }
+.acciones.columna { flex-direction: column; align-items: stretch; }
+.enlace { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; }
+.volver { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: var(--tinta-suave); text-decoration: none; }
+.volver:hover { color: var(--tinta); }
+
+/* Botón redondo de audio */
+.boton-audio {
+  display: inline-grid; place-items: center; /* place-items centra en las dos direcciones */
+  width: 44px; height: 44px; flex: none;
+  border-radius: 50%; border: 1.5px solid var(--linea);
+  background: var(--papel-2); color: var(--indigo); cursor: pointer;
+}
+.boton-audio.grande { width: 60px; height: 60px; }
+.boton-audio:hover { border-color: var(--indigo); }
+
+/* ------------------------------------------------------------------
+ * TEXTOS PEQUEÑOS Y TARJETAS
+ * ------------------------------------------------------------------ */
+.subtitulo { color: var(--tinta-suave); font-size: 1.02rem; }
+.sobretitulo { margin: 0; color: var(--tinta-suave); font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; }
+.pista { color: var(--tinta-suave); font-size: .92rem; }
+.centro { text-align: center; display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; }
+.grande { font-size: 1.15rem; }
+.romaji { color: var(--tinta-suave); font-style: italic; }
+.romaji-oculto {
+  font: inherit; font-size: .85rem; color: var(--indigo); background: none; border: 1px dashed var(--linea);
+  border-radius: 8px; padding: .15rem .5rem; min-height: 32px; cursor: pointer;
+}
+.significado { color: var(--tinta); }
+
+.tarjeta {
+  background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio);
+  padding: 1rem 1.1rem; margin: 1rem 0; box-shadow: var(--sombra);
+}
+.tarjeta h2 { margin-top: 0; }
+.nota-suave {
+  background: var(--papel-3); border-radius: var(--radio); padding: .75rem 1rem; margin: 1rem 0;
+}
+
+/* Barra de progreso: un contenedor y un <span> interior cuyo ancho es el % */
+.barra { height: 8px; background: var(--papel-3); border-radius: 999px; overflow: hidden; margin: .5rem 0; }
+.barra span { display: block; height: 100%; background: var(--verde); border-radius: 999px; transition: width .3s; }
+
+/* Grupo de opciones (radio), en tarjetas grandes fáciles de tocar */
+fieldset { border: 0; padding: 0; margin: 1rem 0; }
+legend { font-weight: 700; margin-bottom: .4rem; padding: 0; }
+.grupo-radio .radio { position: relative; }
+.grupo-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.grupo-radio label {
+  display: flex; align-items: center; min-height: 48px; padding: .5rem 1rem .5rem 2.6rem; margin: .35rem 0;
+  border: 1.5px solid var(--linea); border-radius: 12px; background: var(--papel-2); cursor: pointer; position: relative;
+}
+/* El círculo del radio dibujado con ::before (un pseudo-elemento: una
+ * "caja extra" que el CSS añade antes del contenido) */
+.grupo-radio label::before {
+  content: ''; position: absolute; left: 1rem; width: 1rem; height: 1rem;
+  border: 2px solid var(--tinta-suave); border-radius: 50%;
+}
+.grupo-radio input:checked + label { border-color: var(--bermellon); background: var(--bermellon-claro); }
+.grupo-radio input:checked + label::before { border-color: var(--bermellon); background: radial-gradient(var(--bermellon) 45%, transparent 50%); }
+.grupo-radio input:focus-visible + label { outline: 3px solid var(--indigo); outline-offset: 2px; }
+
+.campo { margin: 1rem 0; }
+.campo label { display: block; font-weight: 700; margin-bottom: .35rem; }
+select, input[type="text"], input[type="number"] {
+  font: inherit; color: var(--tinta); background: var(--papel-2);
+  border: 1.5px solid var(--linea); border-radius: 10px; min-height: 48px; padding: .4rem .75rem;
+}
+input[type="range"] { flex: 1; accent-color: var(--bermellon); min-height: 44px; }
+
+/* Selector por segmentos (Todo / Hiragana / Katakana) */
+.segmentos { display: inline-flex; border: 1.5px solid var(--linea); border-radius: 999px; overflow: hidden; margin: .5rem 0; }
+.segmentos button {
+  font: inherit; min-height: 44px; padding: 0 1rem; border: 0; background: var(--papel-2); color: var(--tinta); cursor: pointer;
+}
+.segmentos button[aria-checked="true"] { background: var(--tinta); color: var(--papel); }
+
+/* ------------------------------------------------------------------
+ * EJERCICIOS
+ * ------------------------------------------------------------------ */
+.sesion-cabecera h1 { font-size: 1.2rem; margin-bottom: .2rem; }
+.sesion-contador { margin: 0; color: var(--tinta-suave); font-size: .9rem; }
+.ejercicio { padding: 1rem 0; }
+.consigna { text-align: center; font-weight: 600; font-size: 1.05rem; }
+.kana-grande {
+  font-family: var(--fuente-jp);
+  font-size: clamp(5rem, 22vw, 8rem); line-height: 1.15; text-align: center; margin: .5rem 0 1rem;
+}
+.palabra-grande { font-family: var(--fuente-jp); font-size: clamp(2.4rem, 11vw, 3.6rem); text-align: center; margin: .5rem 0 1rem; letter-spacing: .05em; }
+.romaji-grande { font-size: clamp(3rem, 14vw, 4.5rem); text-align: center; font-weight: 700; margin: .5rem 0 0; letter-spacing: .05em; }
+
+.opciones { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; max-width: 26rem; margin: 1rem auto; }
+.opciones.texto { grid-template-columns: 1fr; max-width: none; }
+.opcion {
+  min-height: 72px; font-size: 2.2rem; font-family: var(--fuente-jp);
+  border: 1.5px solid var(--linea); border-radius: var(--radio); background: var(--papel-2); color: var(--tinta); cursor: pointer;
+}
+.opciones.texto .opcion { min-height: 52px; font-size: 1rem; font-family: var(--fuente); text-align: left; padding: .6rem 1rem; }
+.opcion:hover:not(:disabled) { border-color: var(--tinta-suave); }
+.opcion.es-correcta { border-color: var(--verde); background: var(--verde-claro); }
+.opcion.elegida { border-color: var(--tinta-suave); background: var(--arena); }
+.opcion:disabled { cursor: default; color: var(--tinta); }
+
+.form-respuesta { max-width: 26rem; margin: 0 auto; }
+.etiqueta { display: block; font-weight: 600; margin-bottom: .35rem; }
+.fila-respuesta { display: flex; gap: .5rem; align-items: center; }
+.respuesta { flex: 1; min-width: 0; font-size: 1.3rem !important; }
+
+/* Retroalimentación: verde suave si acierta; arena cálida si no (nunca rojo) */
+.retro-caja { border-radius: var(--radio); padding: 1rem 1.1rem; margin-top: 1rem; }
+.retro.bien .retro-caja { background: var(--verde-claro); }
+.retro.repaso .retro-caja { background: var(--arena); }
+.retro-titulo { display: flex; align-items: center; gap: .4rem; font-weight: 700; font-size: 1.1rem; margin-top: 0; }
+.retro-caja .boton { margin-top: .75rem; }
+.dominado { font-weight: 700; color: var(--verde); }
+.recordatorio { display: flex; gap: 1rem; align-items: center; }
+.kana-mini { font-size: 2.6rem; line-height: 1; }
+.info-palabra { display: flex; align-items: center; gap: .75rem; justify-content: space-between; }
+.jp { font-family: var(--fuente-jp); font-size: 1.2em; }
+.explicacion { font-size: .95rem; }
+
+.resultado { text-align: center; padding: 1rem 0; }
+.resultado-cifra { font-size: 2.6rem; font-weight: 700; margin: 0; }
+.lista-kana { font-size: 1.8rem; letter-spacing: .15em; text-align: center; }
+.salir { text-align: center; margin-top: 2rem; }
+
+/* ------------------------------------------------------------------
+ * VISOR DE TRAZOS (ver js/trazos-vista.js)
+ * ------------------------------------------------------------------ */
+.visor-trazos { text-align: center; }
+.visor-glifos { display: flex; justify-content: center; gap: .5rem; }
+.trazo-svg { width: min(220px, 60vw); height: auto; background: var(--papel-2); border-radius: 8px; }
+.visor-glifos .trazo-svg + .trazo-svg { width: min(160px, 40vw); }
+.visor-estado { margin: .35rem 0 0; color: var(--tinta-suave); font-size: .9rem; }
+.visor-controles { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+
+.trazo-svg .guias rect { fill: none; stroke: var(--linea); stroke-width: 1.2; }
+.trazo-svg .guias .cruz { stroke: var(--linea); stroke-width: 1; stroke-dasharray: 3 3; }
+.trazo-svg .trazos, .trazo-svg .silueta {
+  fill: none; stroke-linecap: round; stroke-linejoin: round;
+}
+.trazo-svg .trazos { stroke: var(--tinta); stroke-width: 3.6; }
+.trazo-svg .silueta { stroke: var(--papel-3); stroke-width: 3.6; }
+.trazo-svg .numeros { fill: var(--bermellon); font-size: 9px; font-family: var(--fuente); font-weight: 700; }
+.trazo-svg.modo-gris .trazos { stroke: var(--linea); }
+
+/* Animación de dibujo.
+ * @keyframes define los pasos de una animación: aquí el desplazamiento de
+ * la línea discontinua va de 100 (oculta) a 0 (dibujada). Cada trazo
+ * espera su turno con animation-delay, que viene de la variable --d. */
+@keyframes dibujar { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+.trazo-svg.modo-animado .trazo { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.trazo-svg.modo-animado .numeros text { opacity: 0; }
+.trazo-svg.modo-animado.reproducir .trazo {
+  animation: dibujar .6s ease-in-out forwards; animation-delay: var(--d);
+}
+.trazo-svg.modo-animado.reproducir .numeros text { animation: aparecer .2s forwards; animation-delay: var(--d); }
+/* Modo paso a paso: se ven solo los trazos marcados como visibles */
+.paso-a-paso .trazo-svg.modo-animado .trazo { stroke-dashoffset: 100; animation: none; }
+.paso-a-paso .trazo-svg.modo-animado .trazo.visible { stroke-dashoffset: 0; transition: stroke-dashoffset .5s; }
+.paso-a-paso .trazo-svg.modo-animado .trazo.actual { stroke: var(--bermellon); }
+.paso-a-paso .trazo-svg.modo-animado .numeros text { animation: none; opacity: 0; }
+.paso-a-paso .trazo-svg.modo-animado .numeros text.visible { opacity: 1; }
+/* Con menos movimiento: el carácter se ve completo desde el principio */
+@media (prefers-reduced-motion: reduce) {
+  .trazo-svg.modo-animado .trazo { stroke-dashoffset: 0; }
+  .trazo-svg.modo-animado .numeros text { opacity: 1; }
+}
+
+/* ------------------------------------------------------------------
+ * SELLOS (ver js/sellos-svg.js)
+ * currentColor = "el color del texto": cada tinta cambia la variable color
+ * y el dibujo entero la sigue.
+ * ------------------------------------------------------------------ */
+.sello { width: 100%; height: auto; color: var(--bermellon); }
+.sello.tinta-indigo { color: var(--indigo); }
+.sello.tinta-verde { color: var(--verde); }
+.sello.tinta-ciruela { color: var(--ciruela); }
+.sello .borde { fill: none; stroke: currentColor; }
+.sello .borde.gruesa { stroke-width: 4.5; }
+.sello .borde.fina { stroke-width: 1.4; }
+.sello .sello-letra { fill: currentColor; font-family: var(--fuente-jp); font-weight: 700; }
+.sello .linea { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sello .linea.gruesa { stroke-width: 4; }
+.sello .linea-fina { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
+.sello .relleno-suave { fill: currentColor; fill-opacity: .14; }
+.sello .relleno { fill: currentColor; }
+/* Sello todavía no ganado: en gris y muy suave, como una silueta */
+.sello.pendiente { color: var(--tinta-suave); opacity: .22; }
+
+/* ------------------------------------------------------------------
+ * DIÁLOGOS (<dialog>)
+ * ::backdrop es el fondo oscuro que cubre la página detrás del diálogo.
+ * ------------------------------------------------------------------ */
+.dialogo {
+  border: 0; border-radius: 18px; padding: 1.25rem 1.25rem 1rem;
+  max-width: min(92vw, 30rem); width: 100%;
+  background: var(--papel-2); color: var(--tinta); box-shadow: 0 10px 40px rgba(0, 0, 0, .25);
+}
+.dialogo::backdrop { background: rgba(30, 25, 20, .45); }
+.dialogo h2 { margin-top: 0; }
+.celebracion { text-align: center; }
+.sellos-nuevos { display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+.sello-nuevo { margin: 0; width: 9rem; }
+.sello-nuevo figcaption { font-weight: 700; }
+.celebracion .acciones { justify-content: center; }
+.sello-nuevo .sello { animation: estampar .45s ease-out both; }
+@keyframes estampar { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+table.comparacion { width: 100%; border-collapse: collapse; font-size: .92rem; margin: .5rem 0; }
+.comparacion th, .comparacion td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }
+.comparacion td { text-align: center; }

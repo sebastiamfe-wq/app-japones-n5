@@ -1,0 +1,41 @@
+/*
+ * imprimir.css — Solo se aplica al imprimir (en index.html lleva media="print").
+ *
+ * Por defecto se imprime la pantalla actual sin la navegación. Si el <body>
+ * tiene la clase "imprimiendo-hoja" o "imprimiendo-cuaderno", se imprime
+ * SOLO la hoja de práctica o SOLO el bloque "Para tu cuaderno".
+ */
+
+/* Al imprimir siempre usamos colores claros, aunque la app esté en modo oscuro */
+:root, :root[data-theme] {
+  --papel: #fff; --papel-2: #fff; --papel-3: #f3f3f3;
+  --tinta: #000; --tinta-suave: #444; --linea: #ccc; --bermellon: #b5382a;
+}
+
+/* @page define el papel: márgenes de 12 mm */
+@page { margin: 12mm; }
+
+body {
+  background: #fff !important;
+  background-image: none !important;
+  color: #000;
+  padding: 0 !important;
+}
+.no-imprimir, .nav-principal, .cabecera, .aviso, .barra-actualizar, .saltar { display: none !important; }
+main { max-width: none; padding: 0; }
+a { color: #000; text-decoration: none; }
+
+/* --- Solo la hoja de práctica ---
+ * Escondemos (display: none) todo lo que está al lado de la hoja, nivel por
+ * nivel. :not(...) significa "todos menos este". */
+body.imprimiendo-hoja .imprimir > :not(.vista-hoja) { display: none !important; }
+body.imprimiendo-hoja .vista-hoja { margin: 0; overflow: visible; }
+body.imprimiendo-hoja .hoja { border: 0; padding: 0; min-width: 0; }
+.hoja-fila { break-inside: avoid; page-break-inside: avoid; } /* una fila nunca se parte entre dos páginas */
+
+/* --- Solo el bloque del cuaderno --- */
+body.imprimiendo-cuaderno .leccion > :not(.leccion-cuerpo) { display: none !important; }
+body.imprimiendo-cuaderno .leccion-cuerpo > :not(.cuaderno) { display: none !important; }
+body.imprimiendo-cuaderno .cuaderno { background: #fff; border: 1px solid #999; border-left: 4px solid #b5382a; }
+.cuaderno { background-image: none !important; }
+.cuaderno .cuaderno-lista li { border-bottom: 1px solid #ddd; }

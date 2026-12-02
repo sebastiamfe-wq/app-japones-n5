@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pruebas · 日本語の道</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 16px; background: #f6f1e7; color: #2b2622; }
+    li { margin: .25rem 0; }
+    .ok { color: #46663a; }
+    .no { color: #8a2c20; font-weight: 700; }
+    .detalle { display: block; font-weight: 400; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1>Pruebas automáticas</h1>
+  <p>Esta página carga los mismos archivos que la app y revisa el convertidor de romaji, el repaso espaciado, los datos y el guardado.
+     También se pueden correr en la terminal con <code>node pruebas/ejecutar-node.js</code>.</p>
+  <p id="resumen"></p>
+  <ul id="lista"></ul>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/fechas.js"></script>
+  <script src="../js/romaji.js"></script>
+  <script src="../js/srs.js"></script>
+  <script src="../js/datos/kana-hiragana.js"></script>
+  <script src="../js/datos/kana-katakana.js"></script>
+  <script src="../js/datos/trazos.js"></script>
+  <script src="../js/datos/palabras.js"></script>
+  <script src="../js/datos/camino.js"></script>
+  <script src="../js/datos/lecciones-escritura.js"></script>
+  <script src="../js/datos/lecciones-hiragana.js"></script>
+  <script src="../js/datos/lecciones-katakana.js"></script>
+  <script src="../js/datos/lecciones-pronunciacion.js"></script>
+  <script src="../js/datos/sellos.js"></script>
+  <script src="../js/kana.js"></script>
+  <script src="../js/progreso.js"></script>
+  <script src="../js/avance.js"></script>
+  <script src="pruebas.js"></script>
+  <script>
+    // Mostramos los resultados (con textContent, nunca innerHTML)
+    var results = App.tests.run();
+    var list = document.getElementById('lista');
+    var failed = 0;
+    results.forEach(function (r) {
+      var li = document.createElement('li');
+      li.className = r.ok ? 'ok' : 'no';
+      li.textContent = (r.ok ? '✓ ' : '✗ ') + r.name;
+      if (!r.ok) {
+        failed++;
+        var d = document.createElement('span');
+        d.className = 'detalle';
+        d.textContent = r.error;
+        li.appendChild(d);
+      }
+      list.appendChild(li);
+    });
+    document.getElementById('resumen').textContent =
+      (results.length - failed) + ' de ' + results.length + ' pruebas pasaron.' + (failed ? '' : ' ¡Todo en orden!');
+  </script>
+</body>
+</html>

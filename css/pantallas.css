@@ -1,0 +1,226 @@
+/*
+ * pantallas.css — Detalles de cada pantalla.
+ */
+
+/* ---------------- Hoy te toca ---------------- */
+.plan { list-style: none; padding: 0; margin: 1rem 0; }
+.bloque {
+  display: grid;
+  /* tres columnas: marca | texto | botón. "1fr" = el espacio que sobre */
+  grid-template-columns: 2.5rem 1fr;
+  gap: .25rem .9rem;
+  padding: 1rem 0; border-bottom: 1px solid var(--linea);
+}
+.bloque-marca {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--linea); color: var(--tinta-suave); font-size: 1.1rem; background: var(--papel-2);
+}
+.bloque.hecho .bloque-marca { background: var(--verde); border-color: var(--verde); color: var(--papel-2); }
+.bloque-texto h3 { margin: .2rem 0 0; }
+.bloque-min { font-weight: 400; color: var(--tinta-suave); font-size: .9rem; }
+.bloque-texto p { margin: .2rem 0; }
+.bloque-accion { grid-column: 2; }
+@media (min-width: 560px) {
+  .bloque { grid-template-columns: 2.5rem 1fr auto; align-items: center; }
+  .bloque-accion { grid-column: auto; }
+}
+.meta-texto { font-weight: 700; font-size: 1.05rem; }
+
+/* ---------------- Camino ---------------- */
+.mapa { list-style: none; padding: 0; margin: 1.5rem 0; position: relative; }
+/* Línea vertical que une las etapas: un borde punteado detrás de las marcas */
+.mapa::before {
+  content: ''; position: absolute; left: 1.2rem; top: 1rem; bottom: 1rem;
+  border-left: 2px dotted var(--linea);
+}
+.etapa { display: grid; grid-template-columns: 2.4rem 1fr; gap: 1rem; margin-bottom: 1.25rem; position: relative; }
+.etapa-marca {
+  width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--papel-2); border: 2px solid var(--linea); font-weight: 700; z-index: 1;
+}
+.etapa.estado-abierto .etapa-marca { border-color: var(--bermellon); color: var(--bermellon); }
+.etapa.estado-dominado .etapa-marca { background: var(--bermellon); border-color: var(--bermellon); color: var(--papel-2); }
+.etapa-info { background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio); padding: .8rem 1rem; }
+.etapa.estado-proximamente .etapa-info, .etapa.estado-cerrado .etapa-info { background: transparent; border-style: dashed; }
+.etapa.estado-proximamente { opacity: .75; }
+.etapa h2 { margin: 0; font-size: 1.15rem; }
+.etapa-jp { color: var(--bermellon); margin-right: .2rem; }
+.etapa-estado { margin: .1rem 0; font-size: .85rem; color: var(--tinta-suave); text-transform: uppercase; letter-spacing: .05em; }
+details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.lecciones { padding-left: 1.2rem; margin: .25rem 0; }
+.lecciones li { margin: .15rem 0; }
+.lecciones a, .lecciones span { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; }
+.lecciones .hecha a { color: var(--verde); }
+.lecciones .cerrada { color: var(--tinta-suave); }
+
+/* ---------------- Lección ---------------- */
+.leccion-cabecera h1 { margin-bottom: .25rem; }
+.leccion-nav {
+  display: flex; justify-content: space-between; gap: .75rem;
+  margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--linea);
+}
+.texto p { font-size: 1.05rem; }
+.vista-previa { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; margin: 1.5rem 0; font-size: 2.4rem; }
+.vista-previa span { min-width: 3.5rem; text-align: center; }
+
+.ficha-kana { margin-top: 1rem; }
+.ficha-cabecera { display: flex; align-items: center; justify-content: center; gap: 1.5rem; flex-wrap: wrap; }
+.ficha-caracter { font-size: clamp(6rem, 30vw, 9rem); line-height: 1.1; }
+.ficha-sonido { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.ficha-romaji { font-size: 2.2rem; font-weight: 700; margin: 0; letter-spacing: .05em; }
+.ficha-nota { text-align: center; background: var(--papel-3); border-radius: 10px; padding: .5rem .8rem; }
+.ficha-bloque { border-top: 1px solid var(--linea); padding-top: .5rem; margin-top: 1.25rem; }
+.ficha-bloque h3 { margin-top: .5rem; color: var(--tinta-suave); font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
+.truco p { font-size: 1.1rem; }
+.confusion { display: flex; gap: 1rem; align-items: flex-start; margin: .5rem 0; }
+.confusion-kana { font-size: 2rem; margin: 0; white-space: nowrap; display: flex; gap: .4rem; }
+.confusion-kana .este { color: var(--bermellon); }
+
+.palabra-fila {
+  display: grid; grid-template-columns: auto 1fr auto; gap: .9rem; align-items: center;
+  padding: .6rem .8rem; background: var(--papel-2); border: 1px solid var(--linea); border-radius: 12px; margin: .5rem 0;
+}
+.palabra-jp { font-size: 1.7rem; }
+.palabra-datos { display: flex; flex-direction: column; line-height: 1.35; }
+.ejemplos { margin: .75rem 0; }
+
+.pareja { margin: .75rem 0; }
+.pareja-lados { display: grid; grid-template-columns: 1fr auto 1fr; gap: .5rem; align-items: stretch; }
+.pareja-lado {
+  background: var(--papel-2); border: 1px solid var(--linea); border-radius: 12px; padding: .6rem; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: .15rem;
+}
+.pareja-jp { font-size: 1.6rem; margin: 0; }
+.pareja-vs { align-self: center; color: var(--tinta-suave); font-size: 1.4rem; }
+.pareja .significado { font-size: .92rem; margin: 0; }
+
+/* Frase desarmada del módulo 0: cada sistema con su color suave */
+.frase { background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio); padding: 1rem; margin: 1rem 0; }
+.frase-linea { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.frase-partes { display: flex; flex-wrap: wrap; gap: .3rem; }
+.frase-parte {
+  font: inherit; font-family: var(--fuente-jp); font-size: 1.7rem; min-height: 52px; padding: .1rem .5rem;
+  border-radius: 8px; border: 1.5px solid transparent; cursor: pointer; color: var(--tinta);
+}
+.frase-parte[aria-pressed="true"] { border-color: var(--tinta); }
+.sistema-hiragana { background: var(--verde-claro); }
+.sistema-katakana { background: #dfe6f0; }
+.sistema-kanji { background: var(--bermellon-claro); }
+:root[data-theme="oscuro"] .sistema-katakana { background: #26303d; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .sistema-katakana { background: #26303d; } }
+.etiqueta-sistema { font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; }
+.leyenda { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+.traduccion { font-weight: 600; }
+.frase-detalle { border-top: 1px dashed var(--linea); margin-top: .5rem; padding-top: .25rem; }
+
+.cuestionario .pregunta { margin: 1.25rem 0; }
+.pregunta-texto { font-weight: 600; }
+.cuestionario-retro { border-radius: 10px; padding: 0; }
+.cuestionario-retro.bien, .cuestionario-retro.repaso { padding: .6rem .8rem; }
+.cuestionario-retro.bien { background: var(--verde-claro); }
+.cuestionario-retro.repaso { background: var(--arena); }
+
+.grupo-parecidos { border-bottom: 1px solid var(--linea); padding: 1rem 0; }
+.grupo-glifos { display: flex; gap: .75rem; flex-wrap: wrap; }
+.grupo-glifos figure { margin: 0; text-align: center; }
+.grupo-glifos .trazo-svg { width: 96px; }
+
+/* "Para tu cuaderno": una hoja con margen rojo a la izquierda, como un cuaderno */
+.cuaderno {
+  background-color: var(--papel-2);
+  border: 1px solid var(--linea); border-left: 4px solid var(--bermellon);
+  border-radius: 6px; padding: 1rem 1.1rem 1.25rem; margin: 1rem 0;
+}
+.cuaderno h2 { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.cuaderno-sub { color: var(--tinta-suave); margin-top: 0; }
+.cuaderno-lista { list-style: none; padding: 0; }
+.cuaderno-lista li { display: flex; gap: .75rem; align-items: baseline; padding: .5rem 0; line-height: 1.6; border-bottom: 1px dashed var(--linea); }
+.cuaderno-kana { font-size: 1.7rem; min-width: 2.4rem; }
+.cuaderno-ejemplo { display: block; color: var(--tinta-suave); font-size: .92rem; }
+
+/* ---------------- Práctica ---------------- */
+.lista-modos { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.modo {
+  display: flex; flex-direction: column; padding: .8rem 1rem; min-height: 56px;
+  background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio);
+  color: var(--tinta); text-decoration: none;
+}
+.modo:hover { border-color: var(--tinta-suave); }
+.modo span { color: var(--tinta-suave); font-size: .92rem; }
+.respuesta-papel { margin-top: 1rem; }
+
+/* ---------------- Libreta ---------------- */
+.cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin: 1rem 0 .25rem; }
+@media (min-width: 560px) { .cifras { grid-template-columns: repeat(4, 1fr); } }
+.cifra { background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio); padding: .8rem; text-align: center; }
+.cifra strong { display: block; font-size: 1.8rem; color: var(--indigo); }
+.cifra span { font-size: .85rem; color: var(--tinta-suave); }
+.contador-sellos { font-weight: 600; margin-top: 1.5rem; }
+.sellos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1rem; }
+/* auto-fill + minmax: tantas columnas como quepan, cada una de al menos 8.5rem */
+.sello-celda {
+  background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio);
+  padding: .75rem; text-align: center;
+}
+.sello-celda .sello { max-width: 7rem; }
+.sello-celda:not(.ganado) { background: transparent; border-style: dashed; }
+.sello-titulo { font-weight: 700; margin: .25rem 0 0; font-size: .95rem; }
+.sello-lectura { margin: 0; font-size: .8rem; color: var(--tinta-suave); }
+.sello-pista { margin: .25rem 0 0; font-size: .8rem; color: var(--tinta-suave); }
+.opcion-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; min-height: 52px; padding: .25rem 0; border-bottom: 1px solid var(--linea); }
+.opcion-meta input[type="radio"] { width: 1.3rem; height: 1.3rem; accent-color: var(--bermellon); }
+.opcion-meta label { font-weight: 600; }
+.cantidad { width: 5rem; }
+
+/* ---------------- Bienvenida ---------------- */
+.bienvenida { padding-top: 2rem; }
+.logo-grande { width: 7rem; margin: 0 auto; }
+.logo-grande .trazo-svg { width: 100%; background: transparent; }
+.logo-grande .trazos { stroke: var(--bermellon); stroke-width: 5; }
+.titulo-app { text-align: center; font-size: 2.4rem; letter-spacing: .1em; margin-bottom: 0; }
+.puntos { padding-left: 1.2rem; }
+.puntos li { margin: .8rem 0; }
+
+/* ---------------- Más, ayuda y progreso ---------------- */
+.lista-enlaces { display: grid; gap: .5rem; margin: 1rem 0; }
+.lista-enlaces a {
+  display: flex; align-items: center; min-height: 52px; padding: 0 1rem;
+  background: var(--papel-2); border: 1px solid var(--linea); border-radius: 12px; text-decoration: none; color: var(--tinta);
+}
+.zona-borrar { margin-top: 2.5rem; border-top: 1px solid var(--linea); padding-top: 1rem; }
+.version { color: var(--tinta-suave); font-size: .85rem; text-align: center; margin-top: 1.5rem; }
+.ayuda details { border-bottom: 1px solid var(--linea); padding: .25rem 0; }
+.pasos-ayuda li { margin: .5rem 0; }
+input[type="file"].sr-only:focus-visible + label { outline: 3px solid var(--indigo); outline-offset: 3px; }
+
+/* ---------------- Hojas para imprimir (vista en pantalla) ---------------- */
+.selector-kana { border: 1px solid var(--linea); border-radius: var(--radio); padding: .25rem 1rem; margin: .75rem 0; background: var(--papel-2); }
+.grupo-chips { margin: .75rem 0; }
+.grupo-chips legend { font-weight: 600; font-size: .95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip label {
+  display: grid; place-items: center; width: 44px; height: 44px; font-size: 1.4rem;
+  border: 1.5px solid var(--linea); border-radius: 10px; cursor: pointer; background: var(--papel);
+}
+.chip input:checked + label { background: var(--bermellon); border-color: var(--bermellon); color: var(--papel-2); }
+.chip input:focus-visible + label { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.opciones-hoja { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+.vista-hoja { margin-top: 1.5rem; overflow-x: auto; }
+.hoja { background: #fff; color: #222; padding: 12px; border-radius: 6px; border: 1px solid var(--linea); min-width: 520px; }
+.hoja-cabecera { display: flex; justify-content: space-between; font-size: .85rem; margin-bottom: 6px; }
+.hoja-cabecera p { margin: 0; }
+.hoja-fila { display: grid; grid-template-columns: repeat(10, 1fr); border-left: 1px solid #bbb; border-top: 1px solid #bbb; }
+.hoja-fila + .hoja-fila { border-top: 0; }
+.hoja-fila:not(:first-of-type) { margin-top: 0; }
+.hoja-celda { border-right: 1px solid #bbb; border-bottom: 1px solid #bbb; aspect-ratio: 1; } /* aspect-ratio: celdas cuadradas */
+.hoja-celda .trazo-svg { width: 100%; height: 100%; background: #fff; border-radius: 0; display: block; }
+.hoja .trazo-svg .guias rect { stroke: none; }
+.hoja .trazo-svg .guias .cruz { stroke: #ccc; }
+.hoja .trazo-svg .trazos { stroke: #222; }
+.hoja .trazo-svg.modo-gris .trazos { stroke: #d4d4d4; }
+.hoja .trazo-svg .numeros { fill: #c0392b; }
+.hoja-pie { font-size: .7rem; color: #666; margin-top: 8px; }
