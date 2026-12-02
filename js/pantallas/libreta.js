@@ -1,6 +1,7 @@
 /*
- * libreta.js — La libreta de sellos, las estadísticas y la meta semanal
- * (#/libreta y #/libreta/meta).
+ * libreta.js — La libreta de sellos, las estadísticas, la meta diaria y la
+ * meta semanal (#/libreta y #/libreta/meta). La meta diaria se elige en
+ * Ajustes («Mi meta diaria») y su progreso SOLO se ve aquí.
  * Las estadísticas siempre suman: días estudiados EN TOTAL (no seguidos),
  * caracteres dominados y horas.
  */
@@ -80,14 +81,32 @@
       stat(sum.lessons, sum.lessons === 1 ? 'lección terminada' : 'lecciones terminadas')));
     page.appendChild(h('p', { class: 'pista' }, 'Los días se cuentan en total: descansar también es parte del camino.'));
 
-    // Meta
+    // Meta diaria (solo si está activada en Ajustes)
+    var daily = App.achievements.dailyGoalProgress();
+    if (daily.on) {
+      var dailyBox = h('section', { class: 'tarjeta meta' }, h('h2', null, 'Meta de hoy'),
+        h('p', { class: 'meta-texto' }, 'Estudiar ' + daily.target + ' minutos'),
+        App.ui.progressBar(Math.min(daily.value, daily.target), daily.target, 'Minutos de hoy'),
+        h('p', { class: 'pista' }, daily.done ? '¡Cumplida! Lo que sumes ahora es un extra.'
+          : 'Llevas ' + daily.value + (daily.value === 1 ? ' minuto' : ' minutos') + '. Cualquier rato cuenta.'));
+      if (s.dailyGoalDays.length) {
+        dailyBox.appendChild(h('p', { class: 'pista' }, 'Días que llegaste a tu meta: ' + s.dailyGoalDays.length + '.'));
+      }
+      dailyBox.appendChild(h('a', { href: '#/mas?ver=meta-diaria', class: 'enlace' }, 'Cambiar o quitar la meta diaria'));
+      page.appendChild(dailyBox);
+    }
+
+    // Meta semanal
     var goal = s.goals.current;
     var goalBox = h('section', { class: 'tarjeta meta' }, h('h2', null, 'Meta de la semana'));
     if (goal) {
       var p = App.achievements.goalProgress(goal);
       goalBox.appendChild(h('p', { class: 'meta-texto' }, App.achievements.goalLabel(goal)));
       goalBox.appendChild(App.ui.progressBar(Math.min(p.value, p.target), p.target, 'Progreso de la meta'));
-      goalBox.appendChild(h('p', { class: 'pista' }, goal.doneAt ? '¡Cumplida!' : 'Llevas ' + p.value + ' de ' + p.target + '.'));
+      goalBox.appendChild(h('p', { class: 'pista' }, goal.doneAt ? '¡Cumplida! Todo lo que sumes ahora es extra.' : 'Llevas ' + p.value + ' de ' + p.target + '.'));
+      if (App.achievements.takeNewWeekNotice()) {
+        goalBox.appendChild(h('p', { class: 'pista' }, 'Empezó una semana nueva. Seguimos con la misma meta; si quieres, cámbiala.'));
+      }
     }
     goalBox.appendChild(h('p', { class: 'pista' }, 'Metas cumplidas: ' + s.goals.completed));
     goalBox.appendChild(h('a', { href: '#/libreta/meta', class: 'enlace' }, goal ? 'Cambiar la meta' : 'Elegir una meta'));

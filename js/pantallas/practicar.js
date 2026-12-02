@@ -1,0 +1,300 @@
+/*
+ * practicar.js — Practicar una lección y el repaso espaciado.
+ *
+ *   #/leccion/<id>/practicar          las formas de practicar esa lección
+ *   #/leccion/<id>/practicar/<modo>   una sesión (leccion, leer, oir, parecidos,
+ *                                     palabras, dictado, papel, prueba)
+ *   #/repaso                          una tanda del repaso espaciado
+ *   #/repaso/modulo/<id>              práctica variada de todo un módulo
+ *                                     (lo que más cuesta primero)
+ *
+ * Desde la app 1.2.0 esto reemplaza a las pestañas «Hoy te toca» y
+ * «Practicar»: ella practica volviendo a la lección que elija, y el repaso se
+ * ofrece con una tarjeta discreta arriba del Camino (reviewCard).
+ *
+ * Todo lo que se responde aquí SÍ cuenta para el repaso espaciado y para
+ * dominar los caracteres (lo registra App.exercises.run), igual que contaba
+ * la pestaña Practicar. (El Dōjō es lo único que no lo toca; ver js/dojo.js.)
+ */
+(function (App) {
+  'use strict';
+  App.screens = App.screens || {};
+  var h = function () { return App.ui.h.apply(null, arguments); };
+
+  var REVIEW_BATCH = 20; // tamaño de una tanda de repaso (lo que quede, vuelve otro día)
+  var QUIZ_SIZE = 10;    // preguntas de la mini prueba
+
+  var MODES = {
+    leccion: { title: 'Ejercicios de la lección', desc: 'Los mismos ejercicios del final de la lección, con otro orden.' },
+    papel: { title: 'Escritura a mano', desc: 'La app dice un sonido, tú lo escribes en el cuaderno y comparas con el modelo.' },
+    prueba: { title: 'Mini prueba', desc: 'Unas preguntas cortitas para ver cómo vas, sin presión.' },
+    leer: { title: 'Ver y escribir el romaji', desc: 'Aparece un carácter y escribes cómo se lee.' },
+    oir: { title: 'Oír y elegir', desc: 'Escuchas un sonido y eliges el carácter.' },
+    parecidos: { title: 'Caracteres parecidos', desc: 'Elegir entre los que se confunden.' },
+    palabras: { title: 'Leer palabras', desc: 'Palabras completas que ya puedes leer.' },
+    dictado: { title: 'Dictado', desc: 'Oyes una palabra y la escribes en kana.' }
+  };
+  // Orden en el que se muestran (después de «Ejercicios de la lección»)
+  var ORDER = ['papel', 'prueba', 'palabras', 'dictado', 'leer', 'oir', 'parecidos'];
+
+  // ------------------------------------------------------------------
+  // Qué se practica en cada lección
+  // ------------------------------------------------------------------
+  function isLearned(k) { return !!App.progress.state.cards[App.kana.cardId(k)]; }
+
+  /** Los kana de la lección (para leer, oír, parecidos, papel y la prueba). */
+  function lessonKana(lesson) {
+    if (lesson.kind === 'kana') return lesson.items.slice();
+    if (lesson.kind === 'parecidos') {
+      var all = App.lessonTools.confusionChars(lesson);
+      var learned = all.filter(isLearned);
+      return learned.length ? learned : all;
+    }
+    return [];
+  }
+
+  /** Filtro de palabras para la lección (solo palabras que ya puede leer). */
+  function wordFilter(lesson) {
+    if (lesson.kind === 'lectura') return { script: lesson.script, tags: lesson.tags };
+    var kana = lessonKana(lesson);
+    return kana.length ? { script: lesson.script, contains: kana } : null;
+  }
+
+  function wordExercises(lesson, type, count) {
+    var filter = wordFilter(lesson);
+    if (!filter) return [];
+    var list = App.exercises.wordExercises(type, count, filter);
+    // Lecciones de lectura con pocas palabras de su tema: se completa con otras
+    if (lesson.kind === 'lectura' && list.length < count && lesson.tags) {
+      var seen = list.map(function (e) { return e.word.word; });
+      list = list.concat(App.exercises.wordExercises(type, count - list.length, { script: lesson.script })
+        .filter(function (e) { return seen.indexOf(e.word.word) === -1; }));
+    }
+    return list;
+  }
+
+  function buildExercises(lesson, mode) {
+    var kana = lessonKana(lesson);
+    if (mode === 'leccion') return App.lessonTools.practiceExercises(lesson);
+    if (mode === 'leer' || mode === 'oir') return App.exercises.mix(kana, kana.length, [mode]);
+    if (mode === 'parecidos') {
+      var similar = kana.filter(function (k) { return App.kana.confusionsFor(k).length > 0; });
+      return App.exercises.mix(similar, similar.length, ['parecidos']);
+    }
+    if (mode === 'palabras') return wordExercises(lesson, 'palabra', 10);
+    if (mode === 'dictado') return wordExercises(lesson, 'dictado', 8);
+    if (mode === 'papel') {
+      return App.kana.shuffle(kana.slice()).slice(0, 10).map(function (k) { return App.exercises.kanaExercise('papel', k); });
+    }
+    if (mode === 'prueba') {
+      var words = wordExercises(lesson, 'palabra', 2);
+      var size = QUIZ_SIZE - words.length;
+      var pool = App.kana.shuffle(kana.slice()).slice(0, size);
+      if (kana.length && pool.length < size) {
+        // Pocos caracteres en la lección: se completa con otros ya aprendidos
+        App.exercises.pickForPractice(lesson.script, size * 2).forEach(function (k) {
+          if (pool.length < size && pool.indexOf(k) === -1) pool.push(k);
+        });
+      }
+      var ex = App.exercises.mix(pool, pool.length, ['leer', 'oir', 'parecidos', 'leer']);
+      if (lesson.kind === 'lectura') words = wordExercises(lesson, 'palabra', QUIZ_SIZE);
+      return App.kana.shuffle(ex.concat(words));
+    }
+    return [];
+  }
+
+  /** Modos que tienen algo que practicar en esta lección. */
+  function availableModes(lesson) {
+    var out = [];
+    if (App.lessonTools.practiceExercises(lesson).length) out.push('leccion');
+    ORDER.forEach(function (mode) {
+      if (mode === 'leer' || mode === 'oir') { if (lesson.kind === 'kana') out.push(mode); return; }
+      if (buildExercises(lesson, mode).length) out.push(mode);
+    });
+    return out;
+  }
+
+  // ------------------------------------------------------------------
+  // Pantalla de una lección: las formas de practicarla
+  // ------------------------------------------------------------------
+  function practiceMenu(container, lesson, id) {
+    var page = h('div', { class: 'pantalla practicar' },
+      App.ui.backLink('#/camino', 'Volver al camino'),
+      h('p', { class: 'sobretitulo' }, App.path.moduleById(lesson.module).title),
+      h('h1', { tabindex: '-1' }, 'Practicar: ' + lesson.title));
+
+    if (lesson.kind === 'texto') {
+      // Lecciones de texto: se practican con sus preguntas de repaso
+      if (lesson.quiz && lesson.quiz.length) {
+        page.appendChild(h('p', { class: 'subtitulo' }, 'Las preguntas de repaso de esta lección. Sin nota: es solo para refrescar la idea.'));
+        page.appendChild(App.screens.common.quiz(lesson.quiz));
+      } else {
+        page.appendChild(h('p', null, 'Esta lección es para leer. Puedes volver a leerla cuando quieras.'));
+      }
+      page.appendChild(h('div', { class: 'acciones' }, h('a', { href: '#/leccion/' + id, class: 'boton' }, 'Releer la lección')));
+      App.ui.clear(container).appendChild(page);
+      return;
+    }
+
+    var modes = availableModes(lesson);
+    var kana = lessonKana(lesson);
+    page.appendChild(h('p', { class: 'subtitulo' }, 'Elige cómo practicar. Lo que respondas aquí también cuenta para tu repaso.'));
+    if (kana.length && lesson.kind === 'kana') {
+      page.appendChild(h('div', { class: 'vista-previa', lang: 'ja', 'aria-label': 'Caracteres de esta lección' },
+        kana.map(function (k) { return h('span', null, k); })));
+    }
+    if (!modes.length) {
+      page.appendChild(h('p', null, 'Todavía no hay palabras que puedas leer con lo aprendido. Muy pronto las habrá.'));
+    } else {
+      var list = h('ul', { class: 'lista-modos' });
+      modes.forEach(function (mode) {
+        list.appendChild(h('li', null, h('a', { href: '#/leccion/' + id + '/practicar/' + mode, class: 'modo' + (mode === 'leccion' ? ' modo-principal' : '') },
+          h('strong', null, MODES[mode].title),
+          h('span', null, MODES[mode].desc))));
+      });
+      page.appendChild(list);
+    }
+    var printable = kana.filter(function (k) { return Array.from(k).length === 1; });
+    if (printable.length) {
+      page.appendChild(h('p', null, h('a', { href: '#/imprimir?leccion=' + encodeURIComponent(id), class: 'enlace' },
+        App.ui.icon('imprimir', 18), 'Imprimir una hoja con estos caracteres')));
+    }
+    page.appendChild(h('p', null, h('a', { href: '#/leccion/' + id, class: 'enlace' }, 'Releer la lección')));
+    App.ui.clear(container).appendChild(page);
+  }
+
+  function practiceSession(container, lesson, id, mode) {
+    var back = '#/leccion/' + id + '/practicar';
+    var exercises = MODES[mode] ? buildExercises(lesson, mode) : [];
+    if (!exercises.length) {
+      App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
+        App.ui.backLink(back, 'Practicar esta lección'),
+        h('h1', { tabindex: '-1' }, MODES[mode] ? MODES[mode].title : 'Practicar'),
+        h('p', null, mode === 'palabras' || mode === 'dictado'
+          ? 'Todavía no hay palabras que puedas leer con lo aprendido. Muy pronto las habrá.'
+          : 'Aquí no hay nada que practicar con esta lección.')));
+      return;
+    }
+    // Los caracteres de la lección entran al repaso (como en la práctica de la lección)
+    App.progress.introduceCards(App.lessonTools.lessonCardIds(lesson));
+    App.exercises.run(container, {
+      title: MODES[mode].title + ': ' + lesson.title,
+      exercises: exercises,
+      exitHash: back,
+      retryWrong: mode !== 'papel' && mode !== 'prueba',
+      finishText: 'Listo',
+      onFinish: function () {
+        App.progress.save();
+        location.hash = back;
+      }
+    });
+  }
+
+  /** Se practica una lección cuando ya la hizo o la empezó (antes no se conocen sus caracteres). */
+  function canPractice(id) {
+    var l = App.progress.lesson(id);
+    return App.path.isLessonOpen(id) && (l.done || l.step > 0);
+  }
+
+  function lessonPractice(container, id, mode) {
+    var lesson = App.data.lessons[id];
+    if (!App.path.isLessonOpen(id)) { location.replace('#/leccion/' + id); return; }
+    if (!canPractice(id)) {
+      App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
+        App.ui.backLink('#/camino', 'Volver al camino'),
+        h('h1', { tabindex: '-1' }, 'Practicar: ' + lesson.title),
+        h('p', null, 'Esta lección todavía no la has visto. Cuando la empieces, aquí podrás practicarla.'),
+        h('div', { class: 'acciones' }, h('a', { href: '#/leccion/' + id, class: 'boton primario' }, 'Empezar la lección'))));
+      return;
+    }
+    if (mode) practiceSession(container, lesson, id, mode);
+    else practiceMenu(container, lesson, id);
+  }
+
+  // ------------------------------------------------------------------
+  // Repaso espaciado (#/repaso) y su tarjeta discreta del Camino
+  // ------------------------------------------------------------------
+  function dueKana() {
+    return App.srs.dueIds(App.progress.state.cards, App.dates.today(), 'kana:')
+      .map(App.kana.kanaFromCardId)
+      .filter(function (k) { return k && App.kana.get(k); });
+  }
+
+  /**
+   * Tarjeta pequeña para arriba del Camino. Solo aparece si hay repasos y si
+   * no la ocultó en Ajustes. Sin números en rojo ni «atrasados»: si hay
+   * muchos (después de un descanso), no se muestra el total, solo una tanda.
+   */
+  // Si hoy ya hizo una tanda, lo que quede vuelve otro día: la tarjeta no
+  // reaparece enseguida (se recuerda mientras la app esté abierta)
+  var batchDoneOn = null;
+
+  function reviewCard() {
+    var s = App.progress.state;
+    if (!s.settings.reviewCard) return null;
+    var n = dueKana().length;
+    if (!n || batchDoneOn === App.dates.today()) return null;
+    var text = n === 1 ? 'Tienes 1 carácter listo para repasar'
+      : n <= REVIEW_BATCH ? 'Tienes ' + n + ' caracteres listos para repasar'
+        : 'Tienes caracteres listos para repasar (con una tanda de ' + REVIEW_BATCH + ' es suficiente)';
+    return h('div', { class: 'tarjeta-repaso' },
+      h('p', null, text),
+      h('a', { href: '#/repaso', class: 'boton chico' }, 'Repasar'));
+  }
+
+  /** Módulos que se pueden practicar enteros: los de kana con algo aprendido. */
+  function mixModule(m) {
+    return !!(m && m.mastery && m.mastery.script && App.path.isModuleOpen(m) && App.path.learnedKana(m.mastery.script).length >= 3);
+  }
+
+  function moduleExercises(m) {
+    var script = m.mastery.script;
+    var kana = App.exercises.pickForPractice(script, 12); // primero lo que más cuesta
+    return App.kana.shuffle(App.exercises.mix(kana, kana.length, ['leer', 'oir', 'parecidos'])
+      .concat(App.exercises.wordExercises('palabra', 2, { script: script }))
+      .concat(App.exercises.wordExercises('dictado', 1, { script: script })));
+  }
+
+  function modulePractice(container, id) {
+    var m = App.path.moduleById(id);
+    if (!mixModule(m)) { location.replace('#/camino'); return; }
+    App.exercises.run(container, {
+      title: 'Práctica variada: ' + m.title,
+      exercises: moduleExercises(m),
+      exitHash: '#/camino',
+      finishText: 'Volver al camino',
+      onFinish: function () { App.progress.save(); location.hash = '#/camino'; }
+    });
+  }
+
+  function review(container, params) {
+    if (params && params[0] === 'modulo') { modulePractice(container, params[1]); return; }
+    var due = dueKana().slice(0, REVIEW_BATCH);
+    if (!due.length) {
+      App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
+        App.ui.backLink('#/camino', 'Volver al camino'),
+        h('h1', { tabindex: '-1' }, 'Repaso'),
+        h('p', null, 'No hay nada para repasar ahora mismo. Tu memoria está al día.')));
+      return;
+    }
+    App.exercises.run(container, {
+      title: 'Repaso',
+      exercises: App.exercises.mix(due, due.length, ['leer', 'oir', 'parecidos']),
+      exitHash: '#/camino',
+      finishText: 'Volver al camino',
+      onFinish: function () {
+        batchDoneOn = App.dates.today();
+        App.progress.state.counters.reviews += 1;
+        App.progress.save();
+        App.achievements.check();
+        location.hash = '#/camino';
+      }
+    });
+  }
+
+  App.practice = { MODES: MODES, lessonKana: lessonKana, buildExercises: buildExercises, availableModes: availableModes,
+    dueKana: dueKana, reviewCard: reviewCard, REVIEW_BATCH: REVIEW_BATCH,
+    canPractice: canPractice, mixModule: mixModule, moduleExercises: moduleExercises };
+  App.screens.lessonPractice = lessonPractice;
+  App.screens.repaso = review;
+})(window.App = window.App || {});

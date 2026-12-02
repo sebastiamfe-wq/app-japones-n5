@@ -9,14 +9,23 @@
   'use strict';
   var h = function () { return App.ui.h.apply(null, arguments); };
 
+  var HOME = '#/camino'; // la app abre en el Camino
   var ROUTES = {
-    hoy: 'hoy', camino: 'camino', leccion: 'leccion', practica: 'practica', dojo: 'dojo', libreta: 'libreta',
+    camino: 'camino', leccion: 'leccion', repaso: 'repaso', dojo: 'dojo', libreta: 'libreta',
     mas: 'mas', progreso: 'progreso', imprimir: 'imprimir', ayuda: 'ayuda', creditos: 'creditos',
     bienvenida: 'bienvenida', 'prueba-inicial': 'pruebaInicial'
   };
   // Pestaña de la barra de navegación que se marca en cada ruta
-  var TAB_OF = { hoy: 'hoy', camino: 'camino', leccion: 'camino', practica: 'practica', imprimir: 'practica', dojo: 'dojo',
-    libreta: 'libreta', mas: 'mas', progreso: 'mas', ayuda: 'mas', creditos: 'mas', 'prueba-inicial': 'mas' };
+  var TAB_OF = { camino: 'camino', leccion: 'camino', repaso: 'camino', dojo: 'dojo',
+    libreta: 'libreta', mas: 'mas', progreso: 'mas', imprimir: 'mas', ayuda: 'mas', creditos: 'mas', 'prueba-inicial': 'mas' };
+
+  // Direcciones de la app 1.0–1.1 (marcadores, la app instalada con
+  // «#/hoy»…): llevan a su nuevo lugar en vez de dar error.
+  function oldRoute(r) {
+    if (r.name === 'hoy') return HOME;
+    if (r.name === 'practica') return r.params[0] === 'repaso' ? '#/repaso' : HOME;
+    return null;
+  }
 
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
@@ -41,7 +50,8 @@
       location.replace('#/bienvenida');
       return;
     }
-    if (!ROUTES[r.name]) { location.replace('#/hoy'); return; }
+    if (!ROUTES[r.name]) { location.replace(oldRoute(r) || HOME); return; }
+    App.achievements.rolloverGoal(); // semana nueva: la meta pasa al historial
 
     var screen = App.screens[ROUTES[r.name]];
     document.body.classList.toggle('sin-nav', r.name === 'bienvenida');
@@ -53,7 +63,7 @@
       App.ui.clear(main).appendChild(h('div', { class: 'pantalla' },
         h('h1', { tabindex: '-1' }, 'Algo no salió bien'),
         h('p', null, 'Esta pantalla tuvo un problema. Tu progreso está a salvo.'),
-        h('a', { href: '#/hoy', class: 'boton primario' }, 'Volver a «Hoy te toca»')));
+        h('a', { href: HOME, class: 'boton primario' }, 'Volver al camino')));
     }
 
     // Marcar la pestaña activa
@@ -85,6 +95,11 @@
     setInterval(function () {
       if (document.visibilityState === 'visible' && Date.now() - lastActivity < 120000) {
         App.progress.addMinutes(0.5);
+        // ¿Llegó hoy a su meta diaria? Un mensaje breve, una sola vez ese día
+        if (App.achievements.checkDailyGoal()) {
+          App.ui.toast(App.achievements.dailyGoalMessage());
+          App.achievements.check(); // por si trae sello nuevo
+        }
       }
     }, 30000);
   }
@@ -133,16 +148,85 @@
     }).catch(function () { /* sin service worker la app funciona igual */ });
   }
 
+  // ------------------------------------------------------------------
+  // Instalar la app (Android y computador con Chrome o Edge).
+  // Chrome avisa con el evento «beforeinstallprompt» cuando la app se puede
+  // instalar como app completa (en Android, una WebAPK que sí aparece en el
+  // cajón de aplicaciones). Lo guardamos y el botón «Instalar la app» (en Más
+  // y en la bienvenida) lo usa. Si el navegador no tiene ese evento (Safari,
+  // Firefox…) o la app ya está instalada, el botón no aparece.
+  // ------------------------------------------------------------------
+  var installEvent = null;
+  var installedNow = false;
+  var installWatchers = [];
+  function notifyInstall() { installWatchers = installWatchers.filter(function (fn) { return fn() !== false; }); }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); // el botón propio reemplaza la barrita automática
+    installEvent = e;
+    notifyInstall();
+  });
+  window.addEventListener('appinstalled', function () {
+    installEvent = null;
+    installedNow = true;
+    notifyInstall();
+    App.ui.toast('¡Listo! La app quedó instalada. Búscala entre tus aplicaciones.');
+  });
+  function isInstalled() {
+    var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    return installedNow || standalone || window.navigator.standalone === true;
+  }
+  function canInstall() { return !!installEvent && !isInstalled(); }
+  /** Un contenedor con el botón; se muestra solo cuando se puede instalar. */
+  function installButton(text) {
+    var btn = h('button', { type: 'button', class: 'boton' }, App.ui.icon('instalar', 18), text || 'Instalar la app');
+    var box = h('div', { class: 'instalar', hidden: canInstall() ? null : true }, btn,
+      h('p', { class: 'pista' }, 'Queda entre tus aplicaciones y funciona sin internet.'));
+    btn.addEventListener('click', function () {
+      if (!installEvent) return;
+      var ev = installEvent;
+      installEvent = null; // cada aviso de Chrome se puede usar una sola vez
+      ev.prompt();
+      if (ev.userChoice) ev.userChoice.then(notifyInstall, notifyInstall);
+      notifyInstall();
+    });
+    // Se deja de vigilar el botón cuando su pantalla ya no está
+    installWatchers = installWatchers.filter(function (fn) { return fn.box.isConnected; });
+    var watch = function () {
+      if (!box.isConnected) return false;
+      box.hidden = !canInstall();
+    };
+    watch.box = box;
+    installWatchers.push(watch);
+    return box;
+  }
+  App.install = { canInstall: canInstall, isInstalled: isInstalled, button: installButton };
+
   function start() {
     App.progress.load();
     App.screens.applyAppearance();
     App.voice.init();
-    // Cuando cambia el estado de la voz, refrescamos "Hoy" para mostrar u ocultar el aviso
-    App.voice.onStatus(function () { if (parseHash().name === 'hoy') route(); });
+    // Cuando cambia el estado de la voz, refrescamos el Camino para mostrar u ocultar el aviso
+    var noVoice = function () { return App.voice.status() === 'sin-voz' || App.voice.status() === 'sin-soporte'; };
+    var lastNoVoice = noVoice();
+    App.voice.onStatus(function () {
+      var now = noVoice();
+      if (now === lastNoVoice) return;
+      lastNoVoice = now;
+      if (parseHash().name === 'camino') { var y = window.scrollY; route(); window.scrollTo(0, y); }
+    });
 
     var brand = document.getElementById('marca-nombre');
     if (brand) brand.textContent = window.APP_CONFIG.name;
 
+    // «Saltar al contenido» lleva el foco al contenido sin cambiar la dirección
+    // (si cambiara a #principal, el enrutador lo tomaría como otra pantalla)
+    var skip = document.querySelector('.saltar');
+    if (skip) skip.addEventListener('click', function (e) {
+      e.preventDefault();
+      var main = document.getElementById('principal');
+      var h1 = main.querySelector('h1');
+      (h1 || main).focus();
+    });
     window.addEventListener('hashchange', route);
     route();
     trackTime();

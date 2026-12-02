@@ -19,21 +19,28 @@
         page.appendChild(h('h1', { tabindex: '-1', lang: 'ja', class: 'titulo-app' }, window.APP_CONFIG.name));
         page.appendChild(h('p', { class: 'subtitulo centro' }, window.APP_CONFIG.nameReading + ' · ' + window.APP_CONFIG.nameMeaning));
         page.appendChild(h('ul', { class: 'puntos' },
-          h('li', null, h('strong', null, 'Un plan para cada día. '), '«Hoy te toca» reparte tu tiempo en repaso, lección, práctica, escritura y una mini prueba. Los tiempos son una guía, nunca una cuenta regresiva.'),
+          h('li', null, h('strong', null, 'Un camino paso a paso. '), 'Lecciones cortas, en orden. Cuando quieras practicar, vuelves a la lección que elijas y tocas «Practicar».'),
           h('li', null, h('strong', null, 'Repaso en el momento justo. '), 'Lo que aprendes vuelve justo antes de olvidarse. Un carácter queda dominado cuando lo aciertas en días distintos.'),
           h('li', null, h('strong', null, 'Tu cuaderno es parte del método. '), 'Escribirás a mano, con el orden de trazos y hojas para imprimir.'),
           h('li', null, h('strong', null, 'Sin presión. '), 'No hay rachas que se rompan. Cada paso suma y ganas sellos para tu libreta.')));
         page.appendChild(h('div', { class: 'acciones' }, h('button', { type: 'button', class: 'boton primario', onclick: function () { step = 1; draw(); } }, 'Empezar', App.ui.icon('flecha', 18))));
       } else if (step === 1) {
         page.appendChild(dots);
-        page.appendChild(h('h1', { tabindex: '-1' }, '¿Cuánto tiempo quieres estudiar al día?'));
-        page.appendChild(h('p', { class: 'subtitulo' }, 'Con esto se arma tu plan diario. Puedes cambiarlo cuando quieras en Ajustes.'));
-        var fs = h('fieldset', { class: 'grupo-radio grande' }, h('legend', { class: 'sr-only' }, 'Tiempo diario'));
-        [30, 45, 60, 90, 120].forEach(function (m) {
+        page.appendChild(h('h1', { tabindex: '-1' }, '¿Quieres una meta diaria?'));
+        page.appendChild(h('p', { class: 'subtitulo' }, 'Es solo una preferencia: su avance se ve en la Libreta y, si un día no llegas, no pasa nada. Puedes cambiarla o quitarla cuando quieras en Ajustes.'));
+        var fs = h('fieldset', { class: 'grupo-radio grande' }, h('legend', { class: 'sr-only' }, 'Meta diaria'));
+        [30, 45, 60, 90, 120, 0].forEach(function (m) {
           var id = 'min-' + m;
-          var input = h('input', { type: 'radio', name: 'minutos', id: id, value: m, checked: m === s.settings.dailyMinutes ? true : null });
-          input.addEventListener('change', function () { s.settings.dailyMinutes = m; App.progress.save(); });
-          fs.appendChild(h('div', { class: 'radio' }, input, h('label', { for: id }, m + ' minutos' + (m === 90 ? ' (recomendado para ti)' : ''))));
+          var on = s.settings.dailyGoalOn;
+          var input = h('input', { type: 'radio', name: 'minutos', id: id, value: m,
+            checked: (m === 0 ? !on : on && m === s.settings.dailyMinutes) ? true : null });
+          input.addEventListener('change', function () {
+            s.settings.dailyGoalOn = m > 0;
+            if (m > 0) s.settings.dailyMinutes = m;
+            App.progress.save();
+          });
+          fs.appendChild(h('div', { class: 'radio' }, input, h('label', { for: id },
+            m === 0 ? 'Sin meta diaria por ahora' : m + ' minutos al día' + (m === 90 ? ' (recomendado para ti)' : ''))));
         });
         page.appendChild(fs);
         page.appendChild(h('div', { class: 'acciones' },
@@ -54,7 +61,9 @@
         page.appendChild(h('p', { class: 'pista' }, 'También puedes hacerla más tarde desde «Más».'));
         page.appendChild(h('div', { class: 'acciones columna' },
           h('button', { type: 'button', class: 'boton primario', onclick: function () { finish('#/prueba-inicial'); } }, 'Hacer la prueba'),
-          h('button', { type: 'button', class: 'boton', onclick: function () { finish('#/hoy'); } }, 'Empezar desde cero')));
+          h('button', { type: 'button', class: 'boton', onclick: function () { finish('#/camino'); } }, 'Empezar desde cero')));
+        // Una sola vez aquí (y siempre en «Más»): instalarla como app de verdad
+        page.appendChild(App.install.button('Instalar la app en este dispositivo'));
       }
       App.ui.clear(container).appendChild(page);
       var title = page.querySelector('h1');
@@ -83,7 +92,7 @@
         h('p', null, 'Verás los ' + items.length + ' caracteres básicos, uno por uno. Escribe cómo se lee (por ejemplo «ka»). Si no lo sabes, toca «No lo sé»: es completamente normal.'),
         h('p', { class: 'pista' }, 'Puedes terminar cuando quieras; se guarda lo que hayas respondido.'),
         h('div', { class: 'acciones' },
-          h('a', { href: '#/hoy', class: 'boton' }, 'Ahora no'),
+          h('a', { href: '#/camino', class: 'boton' }, 'Ahora no'),
           h('button', { type: 'button', class: 'boton primario', onclick: ask }, 'Empezar'))));
       container.querySelector('h1').focus();
     }
@@ -142,7 +151,7 @@
         known.length ? h('p', { class: 'lista-kana', lang: 'ja' }, known.join(' ')) : null,
         rowsDone.length ? h('p', { class: 'pista' }, 'Filas que ya puedes saltarte (igual puedes abrirlas): ' + rowsDone.join(', ') + '.') : null,
         h('p', { class: 'pista' }, 'Igual empieza por la lección corta sobre la escritura japonesa: es la base de todo lo demás.'),
-        h('div', { class: 'acciones' }, h('a', { href: '#/hoy', class: 'boton primario' }, 'Ir a «Hoy te toca»')));
+        h('div', { class: 'acciones' }, h('a', { href: '#/camino', class: 'boton primario' }, 'Ir al camino')));
       App.ui.clear(container).appendChild(page);
       page.querySelector('h1').focus();
     }

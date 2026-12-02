@@ -54,9 +54,14 @@
     return sheet;
   }
 
-  function render(container) {
+  function render(container, params, query) {
+    // Desde «Practicar esta lección»: #/imprimir?leccion=<id> llega con sus caracteres elegidos
+    var fromLesson = query && query.leccion && App.data.lessons[query.leccion];
+    if (fromLesson) {
+      selected = App.practice.lessonKana(fromLesson).filter(function (k) { return Array.from(k).length === 1; });
+    }
     var page = h('div', { class: 'pantalla imprimir' },
-      App.ui.backLink('#/practica', 'Practicar'),
+      fromLesson ? App.ui.backLink('#/leccion/' + query.leccion + '/practicar', 'Practicar esta lección') : App.ui.backLink('#/mas', 'Más'),
       h('h1', { tabindex: '-1' }, 'Hojas para imprimir'),
       h('p', { class: 'subtitulo' }, 'Elige los caracteres. Cada uno trae su modelo con el orden de trazos, casillas grises para calcar y casillas vacías.'));
 

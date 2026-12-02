@@ -91,8 +91,12 @@
     s.goals.history.push({ week: g.week, type: g.type, target: g.target, achieved: !!g.doneAt });
     s.goals.current = { week: week, type: g.type, target: g.target, doneAt: null };
     App.progress.save();
+    newWeekNotice = true;
     return true;
   }
+  // Para mostrar UNA vez «Empezó una semana nueva» en la Libreta
+  var newWeekNotice = false;
+  function takeNewWeekNotice() { var v = newWeekNotice; newWeekNotice = false; return v; }
 
   // Revisa si la meta se cumplió. Devuelve true si se acaba de cumplir.
   function checkGoal() {
@@ -106,6 +110,47 @@
       return true;
     }
     return false;
+  }
+
+  // ------------------------------------------------------------------
+  // Meta diaria (una preferencia de Ajustes: minutos al día, o sin meta).
+  // Solo se ve en la Libreta. Al cumplirla sale UN mensaje breve ese día y
+  // cuenta para los sellos (counters.plans, el mismo contador que usaba el
+  // plan completo de «Hoy te toca», para no perder lo que ya llevaba).
+  // ------------------------------------------------------------------
+  function dailyGoalProgress(dateKey) {
+    var s = App.progress.state;
+    var key = dateKey || App.dates.today();
+    var day = s.days[key];
+    var minutes = day ? Math.floor(day.min) : 0;
+    return {
+      on: s.settings.dailyGoalOn,
+      value: minutes,
+      target: s.settings.dailyMinutes,
+      done: s.dailyGoalDays.indexOf(key) !== -1
+    };
+  }
+
+  /**
+   * Si hoy ya llegó a su meta diaria y todavía no se había anotado, la anota
+   * (una sola vez por día) y devuelve true. Con la meta desactivada, nada.
+   */
+  function checkDailyGoal() {
+    var s = App.progress.state;
+    if (!s.settings.dailyGoalOn) return false;
+    var today = App.dates.today();
+    if (s.dailyGoalDays.indexOf(today) !== -1) return false;
+    var day = s.days[today];
+    if (!day || day.min < s.settings.dailyMinutes) return false;
+    s.dailyGoalDays.push(today);
+    s.dailyGoalDays.sort();
+    s.counters.plans += 1;
+    App.progress.save();
+    return true;
+  }
+
+  function dailyGoalMessage() {
+    return 'Llegaste a tu meta de hoy: ' + App.progress.state.settings.dailyMinutes + ' minutos. ¡Qué bien! Lo que sigas haciendo es un extra.';
   }
 
   // ------------------------------------------------------------------
@@ -123,7 +168,7 @@
       case 'goals': return s.goals.completed >= when.n;
       case 'reviews': return s.counters.reviews >= when.n;
       case 'paper': return s.counters.paper >= when.n;
-      case 'plans': return s.counters.plans >= when.n;
+      case 'plans': return s.counters.plans >= when.n; // días con la meta diaria cumplida
       case 'dojoSesiones': return s.dojo.sessions >= when.n;
       case 'dojoEjercicios': return s.dojo.answered >= when.n;
       case 'dojoTemas': return App.dojo ? App.dojo.practicedTopics() >= when.n : false;
@@ -139,6 +184,9 @@
     var s = App.progress.state;
     var fresh = [];
     var goalJustDone = checkGoal();
+    // La meta diaria solo se revisa cuando se puede avisar (no en silencio),
+    // para que el mensaje del día no se pierda
+    var dailyJustDone = !(options && options.silent) && checkDailyGoal();
     App.data.stamps.forEach(function (stamp) {
       if (s.stamps[stamp.id]) return;
       if (conditionMet(stamp.when)) {
@@ -148,6 +196,7 @@
     });
     if (fresh.length) App.progress.save();
     if (!(options && options.silent)) {
+      if (dailyJustDone) App.ui.toast(dailyGoalMessage());
       if (goalJustDone) App.ui.toast('¡Cumpliste tu meta de la semana! ' + goalLabel(s.goals.current) + '.');
       if (fresh.length) celebrate(fresh);
     }
@@ -185,7 +234,11 @@
     goalProgress: goalProgress,
     setGoal: setGoal,
     rolloverGoal: rolloverGoal,
+    takeNewWeekNotice: takeNewWeekNotice,
     checkGoal: checkGoal,
+    dailyGoalProgress: dailyGoalProgress,
+    checkDailyGoal: checkDailyGoal,
+    dailyGoalMessage: dailyGoalMessage,
     check: check
   };
 })(window.App = window.App || {});

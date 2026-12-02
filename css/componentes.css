@@ -283,3 +283,7 @@ table.comparacion { width: 100%; border-collapse: collapse; font-size: .92rem; m
 .ordenar-linea.bien { border-style: solid; border-color: var(--verde); background: var(--verde-claro); }
 .ordenar-linea.repaso { border-style: solid; border-color: var(--tinta-suave); background: var(--arena); }
 .pieza.puesta { background: var(--papel); }
+
+/* Casilla (checkbox) con su texto al lado, fácil de tocar */
+.casilla .radio { display: flex; align-items: center; gap: .6rem; min-height: 48px; }
+.casilla input[type="checkbox"] { width: 1.3rem; height: 1.3rem; flex: none; accent-color: var(--bermellon); }

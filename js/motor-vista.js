@@ -454,7 +454,7 @@
         again.addEventListener('click', o.onAgain);
         actions.appendChild(again);
       }
-      var back = h('a', { href: o.exitHash || '#/', class: 'boton primario' }, o.exitText || 'Volver');
+      var back = h('a', { href: o.exitHash || '#/camino', class: 'boton primario' }, o.exitText || 'Volver');
       actions.appendChild(back);
       feedback.className = 'retro';
       feedback.appendChild(actions);

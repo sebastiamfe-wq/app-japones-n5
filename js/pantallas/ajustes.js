@@ -25,7 +25,7 @@
     document.documentElement.setAttribute('data-letra', st.fontSize);
   }
 
-  function settingsScreen(container) {
+  function settingsScreen(container, params, query) {
     var s = App.progress.state;
     var st = s.settings;
     function saved(msg) { App.progress.save(); applyAppearance(); App.ui.toast(msg || 'Guardado.'); }
@@ -36,22 +36,42 @@
         h('a', { href: '#/progreso' }, 'Pasar el progreso a otro dispositivo'),
         h('a', { href: '#/imprimir' }, 'Hojas para imprimir'),
         !s.placement.done ? h('a', { href: '#/prueba-inicial' }, 'Prueba inicial de hiragana') : null,
+        h('a', { href: '#/ayuda/instalar' }, 'Cómo instalar la app'),
         h('a', { href: '#/ayuda' }, 'Ayuda'),
         h('a', { href: '#/creditos' }, 'Créditos y licencias')));
+    // Instalar la app (solo aparece si el navegador lo permite y aún no está instalada)
+    page.appendChild(App.install.button());
 
     page.appendChild(h('h2', null, 'Ajustes'));
 
-    // Tiempo diario
-    var timeSelect = h('select', { id: 'tiempo' });
-    [15, 30, 45, 60, 90, 120, 150].forEach(function (m) {
-      timeSelect.appendChild(h('option', { value: m, selected: m === st.dailyMinutes ? true : null }, m + ' minutos'));
+    // Mi meta diaria (0 = sin meta)
+    var MINUTES = [15, 30, 45, 60, 90, 120, 150];
+    var timeSelect = h('select', { id: 'meta-diaria' },
+      h('option', { value: 0, selected: st.dailyGoalOn ? null : true }, 'Sin meta diaria'));
+    MINUTES.forEach(function (m) {
+      timeSelect.appendChild(h('option', { value: m, selected: st.dailyGoalOn && m === st.dailyMinutes ? true : null }, m + ' minutos al día'));
     });
-    if ([15, 30, 45, 60, 90, 120, 150].indexOf(st.dailyMinutes) === -1) {
-      timeSelect.appendChild(h('option', { value: st.dailyMinutes, selected: true }, st.dailyMinutes + ' minutos'));
+    if (MINUTES.indexOf(st.dailyMinutes) === -1) {
+      timeSelect.appendChild(h('option', { value: st.dailyMinutes, selected: st.dailyGoalOn ? true : null }, st.dailyMinutes + ' minutos al día'));
     }
-    timeSelect.addEventListener('change', function () { st.dailyMinutes = +timeSelect.value; saved('El plan de cada día se ajusta a ' + st.dailyMinutes + ' minutos.'); });
-    page.appendChild(h('div', { class: 'campo' }, h('label', { for: 'tiempo' }, 'Tiempo de estudio diario'), timeSelect,
-      h('p', { class: 'pista' }, 'Es solo una guía para repartir el plan de «Hoy te toca».')));
+    timeSelect.addEventListener('change', function () {
+      var v = +timeSelect.value;
+      st.dailyGoalOn = v > 0;
+      if (v > 0) st.dailyMinutes = v;
+      saved(v > 0 ? 'Tu meta diaria: ' + v + ' minutos. Su avance se ve en la Libreta.' : 'Listo: sin meta diaria.');
+    });
+    page.appendChild(h('div', { class: 'campo' }, h('label', { for: 'meta-diaria' }, 'Mi meta diaria'), timeSelect,
+      h('p', { class: 'pista' }, 'Solo se ve en la Libreta. Si un día no llegas, no pasa nada: cualquier rato cuenta.')));
+
+    // Tarjeta de repaso del Camino
+    var reviewBox = h('input', { type: 'checkbox', id: 'tarjeta-repaso', checked: st.reviewCard ? true : null });
+    reviewBox.addEventListener('change', function () {
+      st.reviewCard = reviewBox.checked;
+      saved(st.reviewCard ? 'La tarjeta de repaso vuelve a aparecer en el Camino.' : 'Listo. Lo que practiques en cada lección sigue contando para el repaso.');
+    });
+    page.appendChild(h('div', { class: 'campo casilla' },
+      h('div', { class: 'radio' }, reviewBox, h('label', { for: 'tarjeta-repaso' }, 'Mostrar en el Camino cuándo hay caracteres para repasar')),
+      h('p', { class: 'pista' }, 'Es una tarjeta pequeña que solo aparece cuando hay repasos. El repaso ayuda mucho a no olvidar.')));
 
     // Romaji
     var romajiOptions = [['siempre', 'Mostrarlo siempre'], ['tocar', 'Escondido: tocar para verlo'], ['nunca', 'No mostrarlo']];
@@ -100,6 +120,11 @@
       page.appendChild(h('p', { class: 'nota-suave' }, 'Ojo: este navegador no está dejando guardar el progreso (¿modo incógnito?). Lo que hagas ahora se perderá al cerrar.'));
     }
     App.ui.clear(container).appendChild(page);
+    // Desde la Libreta: «Cambiar o quitar la meta diaria» lleva directo al campo
+    if (query && query.ver === 'meta-diaria') {
+      timeSelect.scrollIntoView({ block: 'center' });
+      timeSelect.focus({ preventScroll: true });
+    }
   }
 
   // ------------------------------------------------------------------
@@ -172,9 +197,12 @@
           yes: 'Sí, usar el archivo', no: 'Cancelar'
         }).then(function (yes) {
           if (!yes) { result.appendChild(h('p', null, 'No se cambió nada.')); return; }
-          App.progress.replaceState(parsed.state);
+          if (!App.progress.replaceState(parsed.state)) {
+            result.appendChild(h('p', { class: 'nota-suave' }, 'No se pudo guardar en este navegador (puede que el almacenamiento esté lleno). No se cambió nada: tu progreso sigue como estaba.'));
+            return;
+          }
           App.ui.toast('¡Progreso importado!');
-          location.hash = '#/hoy';
+          location.hash = '#/camino';
           location.reload();
         });
       };

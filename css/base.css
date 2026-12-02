@@ -200,8 +200,8 @@ main:focus { outline: none; }
 /* Barra de navegación fija abajo (celular) */
 .nav-principal {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid;            /* grid: rejilla; aquí 6 columnas iguales */
-  grid-template-columns: repeat(6, 1fr);
+  display: grid;            /* grid: rejilla; aquí 4 columnas iguales */
+  grid-template-columns: repeat(4, 1fr);
   background: var(--papel-2);
   border-top: 1px solid var(--linea);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -210,7 +210,7 @@ main:focus { outline: none; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: var(--nav-alto);
   color: var(--tinta-suave); text-decoration: none; font-size: .74rem;
-  min-width: 0; white-space: nowrap; /* con 6 pestañas, el texto no debe partirse */
+  min-width: 0; white-space: nowrap; /* el texto de cada pestaña no debe partirse */
 }
 .nav-principal a[aria-current="page"] { color: var(--bermellon); font-weight: 700; }
 .nav-principal a[aria-current="page"] .nav-icono::after {

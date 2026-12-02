@@ -1,6 +1,13 @@
 /*
- * camino.js — El mapa del camino a N5 (#/camino).
- * Muestra todos los módulos en orden, con su estado y sus lecciones.
+ * camino.js — El mapa del camino a N5 (#/camino). Es la pantalla de inicio.
+ * Muestra todos los módulos en orden, con su estado y sus lecciones. Cada
+ * lección abierta tiene su botón «Practicar» (ver practicar.js).
+ *
+ * Arriba, solo cuando hace falta y sin insistir:
+ *   - la tarjeta «Tienes N caracteres listos para repasar» (se oculta en Ajustes),
+ *   - un aviso si el dispositivo no tiene voz japonesa,
+ *   - la propuesta de esconder el romaji cuando ya domina un sistema.
+ * (Estas dos últimas estaban en «Hoy te toca», que se quitó en la 1.2.0.)
  */
 (function (App) {
   'use strict';
@@ -14,10 +21,55 @@
     proximamente: 'Próximamente'
   };
 
+  // Sugerencia de esconder (80 % dominado) o quitar (95 %) el romaji
+  function romajiTips(page) {
+    var s = App.progress.state;
+    ['hiragana', 'katakana'].forEach(function (script) {
+      var mode = s.settings.romaji[script];
+      if (mode === 'nunca' || s.settings.romajiTipSeen[script]) return;
+      if (App.path.scriptMasteryRatio(script) < (mode === 'siempre' ? 0.8 : 0.95)) return;
+      var next = mode === 'siempre' ? 'tocar' : 'nunca';
+      var tip = h('section', { class: 'tarjeta sugerencia' },
+        h('h2', null, 'Ya lees muy bien el ' + script),
+        h('p', null, next === 'tocar'
+          ? '¿Probamos a esconder el romaji del ' + script + '? Seguirá ahí: lo verás tocando «ver romaji». Leer sin él es justo lo que hará falta en Japón.'
+          : '¿Quitamos del todo el romaji del ' + script + '? Puedes volver a activarlo en Ajustes cuando quieras.'));
+      var yes = h('button', { type: 'button', class: 'boton primario' }, next === 'tocar' ? 'Sí, esconderlo' : 'Sí, quitarlo');
+      var no = h('button', { type: 'button', class: 'boton' }, 'Ahora no');
+      yes.addEventListener('click', function () {
+        s.settings.romaji[script] = next;
+        if (next === 'nunca') s.settings.romajiTipSeen[script] = true;
+        App.progress.save();
+        App.ui.toast('Listo. Lo puedes cambiar en Ajustes.');
+        tip.remove();
+      });
+      no.addEventListener('click', function () { s.settings.romajiTipSeen[script] = true; App.progress.save(); tip.remove(); });
+      tip.appendChild(h('div', { class: 'acciones' }, no, yes));
+      page.appendChild(tip);
+    });
+  }
+
   function render(container) {
-    var page = h('div', { class: 'pantalla camino' },
-      h('h1', { tabindex: '-1' }, 'El camino a N5'),
-      h('p', { class: 'subtitulo' }, 'Cada etapa se abre cuando la anterior queda firme. Así las bases quedan sólidas.'));
+    App.achievements.check({ silent: true });
+    var page = h('div', { class: 'pantalla camino' });
+    page.appendChild(h('h1', { tabindex: '-1' }, 'El camino a N5'));
+    page.appendChild(h('p', { class: 'subtitulo' }, 'Cada etapa se abre cuando la anterior queda firme. Así las bases quedan sólidas.'));
+    var card = App.practice.reviewCard();
+    if (card) page.appendChild(card);
+    if (App.progress.saveBlocked || !App.progress.storageWorks) {
+      page.appendChild(h('p', { class: 'nota-suave' }, 'Ahora mismo este navegador no está guardando tu progreso. ',
+        h('a', { href: '#/mas' }, 'Ver qué pasa en «Más»')));
+    }
+
+    // Aviso amable si no hay voz japonesa
+    if (App.voice.status() === 'sin-voz' || App.voice.status() === 'sin-soporte') {
+      page.appendChild(h('div', { class: 'nota-suave' },
+        h('p', null, 'Este dispositivo no tiene una voz japonesa para el audio. La app funciona igual, pero escuchar ayuda mucho. '),
+        h('a', { href: '#/ayuda/audio' }, 'Cómo instalar la voz japonesa')));
+    }
+    romajiTips(page);
+
+    var nextId = App.path.nextLesson();
     var list = h('ol', { class: 'mapa' });
 
     App.data.modules.forEach(function (m, i) {
@@ -52,14 +104,29 @@
         if (status === 'abierto' && done === m.lessons.length && m.mastery !== 'lessons') {
           info.appendChild(h('p', { class: 'pista' }, 'Ya terminaste todas las lecciones. El repaso de los próximos días irá asentando los caracteres; un carácter queda dominado cuando lo aciertas en días distintos.'));
         }
+        // Práctica variada de todo el módulo (lo que más cuesta primero); cuenta para el repaso
+        if (App.practice.mixModule(m)) {
+          info.appendChild(h('p', null, h('a', { href: '#/repaso/modulo/' + m.id, class: 'enlace' },
+            'Práctica variada de ' + m.title + ' (lo que más te cuesta, primero)')));
+        }
         var lessons = h('ol', { class: 'lecciones' });
         m.lessons.forEach(function (lid) {
           var l = App.data.lessons[lid];
           var open = App.path.isLessonOpen(lid);
           var isDone = App.path.lessonDone(lid);
-          lessons.appendChild(h('li', { class: isDone ? 'hecha' : (open ? 'abierta' : 'cerrada') },
-            open ? h('a', { href: '#/leccion/' + lid }, isDone ? App.ui.icon('check', 16) : null, l.title)
-              : h('span', null, App.ui.icon('candado', 14), h('span', { class: 'sr-only' }, 'Todavía cerrada: '), l.title)));
+          var started = !isDone && App.progress.lesson(lid).step > 0;
+          if (!open) {
+            lessons.appendChild(h('li', { class: 'cerrada' },
+              h('span', null, App.ui.icon('candado', 14), h('span', { class: 'sr-only' }, 'Todavía cerrada: '), l.title)));
+            return;
+          }
+          lessons.appendChild(h('li', { class: isDone ? 'hecha' : 'abierta' },
+            h('div', { class: 'leccion-fila' },
+              h('a', { href: '#/leccion/' + lid, class: 'leccion-enlace' }, isDone ? App.ui.icon('check', 16) : null,
+                h('span', { class: 'leccion-texto' }, l.title,
+                  lid === nextId ? h('span', { class: 'aqui-vas' }, started ? ' · sigue aquí' : ' · la siguiente') : null)),
+              isDone || started ? h('a', { href: '#/leccion/' + lid + '/practicar', class: 'practicar-leccion',
+                'aria-label': 'Practicar esta lección: ' + l.title }, 'Practicar') : null)));
         });
         var details = h('details', { open: status === 'abierto' ? true : null }, h('summary', null, 'Lecciones'), lessons);
         info.appendChild(details);

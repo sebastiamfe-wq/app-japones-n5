@@ -9,10 +9,23 @@
 
   var TOPICS = [
     { id: 'como', title: 'Cómo funciona la app', body: [
-      ['p', 'Cada día, «Hoy te toca» te arma un plan según tu tiempo: repaso, lección nueva, práctica, escritura a mano y una mini prueba. Los minutos son orientativos; puedes dejarlo a medias y seguir después.'],
-      ['p', 'Los caracteres que aprendes vuelven en el repaso justo antes de que se te olviden. Un carácter queda «dominado» cuando lo aciertas en días distintos.'],
-      ['p', 'Además del camino, en el Dōjō puedes practicar libremente el tema que quieras.'],
-      ['p', 'Cada etapa del camino se abre cuando la anterior queda firme.']
+      ['p', 'La app tiene cuatro secciones: Camino, Dōjō, Libreta y Más. Abre siempre en el Camino.'],
+      ['p', 'En el Camino están las lecciones en orden. Cada etapa se abre cuando la anterior queda firme.'],
+      ['p', 'Para practicar, vuelve a la lección que quieras y toca «Practicar» (aparece en las lecciones que ya hiciste o empezaste). Ahí están los ejercicios de esa lección, la escritura a mano, una mini prueba y, cuando ya puedes leerlas, palabras y dictado. Todo eso cuenta para tu repaso.'],
+      ['p', 'En el Hiragana y el Katakana también hay una «Práctica variada» de todo el módulo, que empieza por lo que más te cuesta.'],
+      ['p', 'Al terminar una lección también puedes hacer, si quieres, la escritura a mano y la mini prueba.'],
+      ['p', 'Además, en el Dōjō puedes entrenar libremente el tema que quieras.'],
+      ['p', 'La Libreta guarda tus sellos, tus estadísticas y el avance de tus metas (la del día y la de la semana).']
+    ] },
+    { id: 'repaso', title: 'El repaso: para no olvidar', body: [
+      ['p', 'Lo que aprendes vuelve justo antes de que se te olvide. Un carácter queda «dominado» cuando lo aciertas en días distintos.'],
+      ['p', 'Cuando hay caracteres listos para repasar, arriba del Camino aparece una tarjeta pequeña con el botón «Repasar». Una tanda es suficiente; lo que quede vuelve otro día.'],
+      ['p', 'Si prefieres no verla, quítala en Más → Ajustes («Mostrar en el Camino cuándo hay caracteres para repasar»). Lo que practiques en cada lección sigue contando para el repaso.']
+    ] },
+    { id: 'meta', title: 'La meta diaria', body: [
+      ['p', 'Es una preferencia: en Más → Ajustes → «Mi meta diaria» eliges los minutos o «Sin meta diaria».'],
+      ['p', 'Su avance solo se ve en la Libreta. El día que llegas a ella aparece un mensaje corto y suma para los sellos. Si un día no llegas, no pasa nada.'],
+      ['p', 'El tiempo se cuenta mientras usas la app (no si la dejas abierta sin tocarla).']
     ] },
     { id: 'dojo', title: 'El Dōjō: práctica libre', body: [
       ['p', 'Un dōjō (道場) es el lugar donde se entrena. En la pestaña «Dōjō» eliges un tema (por ejemplo, los hiragana que se confunden) y lo practicas cuando quieras, aparte del camino.'],
@@ -22,13 +35,45 @@
       ['p', 'Si un tema te está costando, el Dōjō te lo sugerirá en «Temas para reforzar». Es solo una sugerencia.']
     ] },
     { id: 'instalar', title: 'Instalar la app', body: [
-      ['h3', 'Android (Chrome)'],
-      ['p', 'Abre la app en Chrome, toca el menú ⋮ y elige «Instalar aplicación» o «Agregar a la pantalla principal».'],
+      ['p', 'Instalada, la app abre en su propia ventana, aparece junto a tus otras aplicaciones y funciona sin internet. Tu progreso sigue siendo el mismo.'],
+      ['h3', '«Instalar aplicación» no es lo mismo que «Agregar a la pantalla principal»'],
+      ['ul', [
+        '«Instalar aplicación» (o el botón «Instalar la app» en Más) la instala de verdad: aparece en el cajón de aplicaciones y en la pantalla de inicio.',
+        '«Agregar a la pantalla principal» solo crea un acceso directo, como un marcador: queda en la pantalla de inicio, pero NO aparece en el cajón de aplicaciones y es fácil perderlo.'
+      ]],
+      ['h3', 'Android con Chrome (lo recomendado)'],
+      ['ul', [
+        'Abre la app en Chrome, escribiendo la dirección o desde un marcador (no desde el navegador interno de WhatsApp, Instagram o Gmail: ahí no se puede instalar).',
+        'Ve a Más y toca «Instalar la app». Si no aparece el botón, toca el menú ⋮ de Chrome y elige «Instalar aplicación» (no «Agregar a la pantalla principal»).',
+        'Confirma con «Instalar» y espera unos segundos: Chrome avisa cuando está lista.',
+        'Si antes habías creado un acceso directo, bórralo (mantenlo presionado → Quitar) para no tener dos íconos.'
+      ]],
+      ['h3', 'Si Chrome solo ofrece «Agregar a la pantalla principal»'],
+      ['ul', [
+        'Actualiza Chrome y «Servicios de Google Play» desde Play Store, cierra Chrome y vuelve a abrir la app.',
+        'Recarga la página una vez y espera a que termine de cargar: Chrome necesita verla completa antes de ofrecer la instalación.',
+        'En celulares sin servicios de Google (por ejemplo algunos Huawei) solo se puede crear el acceso directo.'
+      ]],
+      ['h3', 'Xiaomi, Redmi y POCO'],
+      ['ul', [
+        'Si no aparece ningún ícono: Ajustes → Aplicaciones → Administrar aplicaciones → Chrome → Otros permisos (o Permisos) → «Accesos directos de pantalla de inicio» → Permitir. Luego instálala otra vez.',
+        'Algunos Xiaomi no tienen cajón de aplicaciones: todo va en la pantalla de inicio. Si quieres el cajón: Ajustes → Pantalla de inicio → «Pantalla de inicio» → «Con cajón de aplicaciones».'
+      ]],
+      ['h3', 'Samsung'],
+      ['ul', [
+        'Con Chrome funciona como arriba. Si la app no aparece en la pantalla de inicio, en los ajustes de la pantalla de inicio activa «Añadir nuevas aplicaciones a la pantalla de inicio»; en el cajón aparece igual.',
+        'Con Samsung Internet: menú ≡ → «Añadir página a» → «Pantalla de inicio». Si Samsung Internet ofrece «Instalar», úsalo; si no, es mejor instalarla con Chrome.'
+      ]],
+      ['h3', 'Otros navegadores en Android'],
+      ['ul', [
+        'Edge: menú ⋯ → «Agregar al teléfono» → Instalar.',
+        'Firefox, Opera y otros suelen crear solo un acceso directo. Para tenerla en el cajón, usa Chrome o Edge.',
+        'Si tu celular pide permiso para «crear accesos directos» o «añadir a la pantalla de inicio», acéptalo.'
+      ]],
       ['h3', 'iPhone o iPad (Safari)'],
-      ['p', 'Ábrela en Safari, toca el botón Compartir (el cuadrado con la flecha) y elige «Agregar a inicio».'],
+      ['p', 'Ábrela en Safari, toca el botón Compartir (el cuadrado con la flecha) y elige «Agregar a inicio». En iPhone no hay cajón: queda en la pantalla de inicio y en la Biblioteca de apps. Ojo: en iPhone la app instalada guarda su progreso aparte del de Safari; si ya estudiaste en Safari, pásalo con Más → «Pasar el progreso».'],
       ['h3', 'Computador (Chrome o Edge)'],
-      ['p', 'En la barra de direcciones aparece un ícono de instalar (una pantallita con una flecha). Tócalo y confirma.'],
-      ['p', 'Una vez instalada, funciona sin internet.']
+      ['p', 'Toca «Instalar la app» en Más, o el ícono de instalar en la barra de direcciones (una pantallita con una flecha), y confirma.']
     ] },
     { id: 'audio', title: 'Audio: instalar la voz japonesa', body: [
       ['p', 'El audio usa la voz del propio dispositivo. Si no suena, probablemente falta la voz japonesa:'],
@@ -47,7 +92,8 @@
       ['p', 'Lo ideal es estudiar en un dispositivo y pasar el progreso cuando cambies al otro.']
     ] },
     { id: 'imprimir', title: 'Imprimir las hojas', body: [
-      ['p', 'Ve a Practicar → «Imprimir hojas», elige los caracteres y toca «Imprimir o guardar como PDF». Para crear un PDF, elige «Guardar como PDF» como impresora.'],
+      ['p', 'Ve a Más → «Hojas para imprimir», elige los caracteres y toca «Imprimir o guardar como PDF». Para crear un PDF, elige «Guardar como PDF» como impresora.'],
+      ['p', 'Desde «Practicar» de una lección, «Imprimir una hoja con estos caracteres» abre la hoja con los caracteres de esa lección ya elegidos.'],
       ['p', 'Al final de cada lección, el bloque «Para tu cuaderno» también se puede imprimir.']
     ] },
     { id: 'teclado', title: 'Escribir japonés con el teclado', body: [
@@ -64,7 +110,11 @@
       h('h1', { tabindex: '-1' }, 'Ayuda'));
     TOPICS.forEach(function (t) {
       var d = h('details', { id: 'ayuda-' + t.id, open: focus === t.id ? true : null }, h('summary', null, t.title));
-      t.body.forEach(function (b) { d.appendChild(h(b[0], null, b[1])); });
+      t.body.forEach(function (b) {
+        // ['ul', [textos]] es una lista; lo demás, una etiqueta con texto
+        if (b[0] === 'ul') d.appendChild(h('ul', null, b[1].map(function (item) { return h('li', null, item); })));
+        else d.appendChild(h(b[0], null, b[1]));
+      });
       page.appendChild(d);
     });
     App.ui.clear(container).appendChild(page);

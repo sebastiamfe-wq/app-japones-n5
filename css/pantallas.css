@@ -2,29 +2,7 @@
  * pantallas.css — Detalles de cada pantalla.
  */
 
-/* ---------------- Hoy te toca ---------------- */
-.plan { list-style: none; padding: 0; margin: 1rem 0; }
-.bloque {
-  display: grid;
-  /* tres columnas: marca | texto | botón. "1fr" = el espacio que sobre */
-  grid-template-columns: 2.5rem 1fr;
-  gap: .25rem .9rem;
-  padding: 1rem 0; border-bottom: 1px solid var(--linea);
-}
-.bloque-marca {
-  width: 2.5rem; height: 2.5rem; border-radius: 50%;
-  display: grid; place-items: center;
-  border: 1.5px solid var(--linea); color: var(--tinta-suave); font-size: 1.1rem; background: var(--papel-2);
-}
-.bloque.hecho .bloque-marca { background: var(--verde); border-color: var(--verde); color: var(--papel-2); }
-.bloque-texto h3 { margin: .2rem 0 0; }
-.bloque-min { font-weight: 400; color: var(--tinta-suave); font-size: .9rem; }
-.bloque-texto p { margin: .2rem 0; }
-.bloque-accion { grid-column: 2; }
-@media (min-width: 560px) {
-  .bloque { grid-template-columns: 2.5rem 1fr auto; align-items: center; }
-  .bloque-accion { grid-column: auto; }
-}
+/* ---------------- Meta (Libreta) ---------------- */
 .meta-texto { font-weight: 700; font-size: 1.05rem; }
 
 /* ---------------- Camino ---------------- */
@@ -53,8 +31,31 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .lecciones a, .lecciones span { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; }
 .lecciones .hecha a { color: var(--verde); }
 .lecciones .cerrada { color: var(--tinta-suave); }
+/* Cada lección abierta: su enlace y, a la derecha, «Practicar» */
+.leccion-fila { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.lecciones .leccion-enlace { flex: 1; min-width: 0; }
+.lecciones .leccion-texto, .lecciones .aqui-vas { display: inline; min-height: 0; }
+.aqui-vas { color: var(--tinta-suave); font-size: .88rem; font-weight: 400; }
+.lecciones .practicar-leccion {
+  flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 .65rem;
+  border: 1px solid var(--linea); border-radius: 999px; font-size: .88rem;
+  color: var(--tinta-suave); text-decoration: none; background: var(--papel);
+}
+.practicar-leccion:hover { color: var(--tinta); border-color: var(--tinta-suave); }
+/* Tarjeta discreta del repaso (arriba del Camino) */
+.tarjeta-repaso {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap;
+  margin: .5rem 0 1rem; padding: .5rem .5rem .5rem 1rem;
+  background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio);
+}
+.tarjeta-repaso p { margin: 0; color: var(--tinta-suave); }
+
 
 /* ---------------- Lección ---------------- */
+.fila-volver { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.enlace.chico { font-size: .92rem; }
+.opcionales { text-align: left; margin: 1rem 0; }
+.opcionales h2 { font-size: 1.05rem; margin-top: 0; }
 .leccion-cabecera h1 { margin-bottom: .25rem; }
 .leccion-nav {
   display: flex; justify-content: space-between; gap: .75rem;
@@ -139,7 +140,7 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .cuaderno-kana { font-size: 1.7rem; min-width: 2.4rem; }
 .cuaderno-ejemplo { display: block; color: var(--tinta-suave); font-size: .92rem; }
 
-/* ---------------- Práctica ---------------- */
+/* ---------------- Práctica de una lección ---------------- */
 .lista-modos { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .modo {
   display: flex; flex-direction: column; padding: .8rem 1rem; min-height: 56px;
@@ -148,6 +149,9 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 }
 .modo:hover { border-color: var(--tinta-suave); }
 .modo span { color: var(--tinta-suave); font-size: .92rem; }
+.modo.modo-principal { border-color: var(--bermellon); }
+.instalar { margin: 1rem 0; }
+.instalar .pista { margin: .3rem 0 0; }
 .respuesta-papel { margin-top: 1rem; }
 
 /* ---------------- Libreta ---------------- */
@@ -253,3 +257,4 @@ input[type="file"].sr-only:focus-visible + label { outline: 3px solid var(--indi
 .barrita span { display: block; width: 100%; background: var(--indigo); border-radius: 6px 6px 0 0; }
 .barrita-cifra { font-size: .78rem; font-weight: 700; }
 .barrita-fecha { font-size: .72rem; color: var(--tinta-suave); white-space: nowrap; }
+.opcionales .acciones { justify-content: flex-start; }

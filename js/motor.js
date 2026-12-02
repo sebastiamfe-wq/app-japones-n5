@@ -661,15 +661,25 @@
     return shuffleNoRepeatType(out);
   }
 
-  // Mezcla procurando que no salgan dos del mismo tipo seguidos
+  // Mezcla procurando que no salgan dos del mismo tipo seguidos. Se elige al
+  // azar entre los tipos distintos al anterior, salvo cuando un tipo ocupa la
+  // mitad o más de lo que falta: entonces va ese, porque si se deja para el
+  // final quedarían dos seguidos (antes pasaba de vez en cuando).
   function shuffleNoRepeatType(list) {
-    var rest = shuffle(list.slice());
+    var byType = {};
+    shuffle(list.slice()).forEach(function (ex) { (byType[ex.type] = byType[ex.type] || []).push(ex); });
     var out = [];
-    while (rest.length) {
+    var left = list.length;
+    while (left > 0) {
       var last = out.length ? out[out.length - 1].type : null;
-      var idx = 0;
-      for (var i = 0; i < rest.length; i++) { if (rest[i].type !== last) { idx = i; break; } }
-      out.push(rest.splice(idx, 1)[0]);
+      var withItems = Object.keys(byType).filter(function (t) { return byType[t].length; });
+      var options = withItems.filter(function (t) { return t !== last; });
+      if (!options.length) options = withItems; // solo queda un tipo: no hay otra
+      var urgent = options.filter(function (t) { return byType[t].length * 2 >= left; });
+      var pool = urgent.length ? urgent : options;
+      var type = pool[Math.floor(Math.random() * pool.length)];
+      out.push(byType[type].shift());
+      left -= 1;
     }
     return out;
   }

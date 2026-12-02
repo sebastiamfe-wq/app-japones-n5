@@ -23,7 +23,8 @@
  *     goals     { n }         n metas semanales cumplidas
  *     reviews   { n }         n sesiones de repaso terminadas
  *     paper     { n }         n caracteres practicados en papel
- *     plans     { n }         n planes de "Hoy te toca" completos
+ *     plans     { n }         n días con la meta diaria cumplida (antes: planes
+ *                             de "Hoy te toca" completos; el contador es el mismo)
  *     dojoSesiones   { n }    n entrenamientos terminados en el Dōjō
  *     dojoEjercicios { n }    n ejercicios respondidos en el Dōjō
  *     dojoTemas      { n }    n temas distintos entrenados en el Dōjō
@@ -46,8 +47,11 @@
       hint: 'Practica tu primer carácter escribiendo en papel.', style: 'estacion', motif: 'pincel', color: 'indigo',
       when: { type: 'paper', n: 1 } },
     { id: 'plan-completo', title: 'Un día completo', text: '今日', reading: 'きょう · hoy',
-      hint: 'Completa todos los bloques de «Hoy te toca» un día.', style: 'hanko',
+      hint: 'Llega un día a tu meta diaria (la eliges en Ajustes).', style: 'hanko',
       when: { type: 'plans', n: 1 } },
+    { id: 'diez-dias-meta', title: 'Diez días con tu meta', text: '十日', reading: 'とおか · diez días',
+      hint: 'Llega a tu meta diaria 10 días, cuando sea y a tu ritmo.', style: 'estacion', motif: 'tetera', color: 'ciruela',
+      when: { type: 'plans', n: 10 } },
     { id: 'primera-meta', title: 'Meta cumplida', text: '目標', reading: 'もくひょう · meta',
       hint: 'Cumple tu primera meta semanal.', style: 'estacion', motif: 'sol', color: 'rojo',
       when: { type: 'goals', n: 1 } },

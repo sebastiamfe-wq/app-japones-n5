@@ -118,6 +118,8 @@
     return allWords().filter(function (w) {
       if (filter.script && w.script !== filter.script) return false;
       if (filter.tags && filter.tags.indexOf(w.tag) === -1) return false;
+      // contains: solo palabras que usen al menos uno de estos kana
+      if (filter.contains && !filter.contains.some(function (k) { return w.word.indexOf(k) !== -1; })) return false;
       return tokens(w.word).every(isKnown);
     });
   }

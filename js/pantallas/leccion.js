@@ -4,6 +4,8 @@
  * Una lección es una lista de "pasos" que se recorren con Anterior y
  * Siguiente. El paso actual se guarda, así que si cierra la app a mitad,
  * al volver sigue donde iba.
+ *
+ * #/leccion/<id>/practicar… lleva a la práctica de la lección (practicar.js).
  */
 (function (App) {
   'use strict';
@@ -70,10 +72,16 @@
     return (lesson.items || []).map(App.kana.cardId);
   }
 
+  App.lessonTools = { practiceExercises: practiceExercises, lessonCardIds: lessonCardIds, confusionChars: confusionChars };
+
   function render(container, params) {
     var id = params[0];
     var lesson = App.data.lessons[id];
-    if (!lesson) { location.hash = '#/camino'; return; }
+    if (!lesson) { location.replace('#/camino'); return; }
+    if (params[1] === 'practicar' && App.path.isLessonOpen(id)) {
+      App.screens.lessonPractice(container, id, params[2]);
+      return;
+    }
     if (!App.path.isLessonOpen(id)) {
       App.ui.clear(container);
       container.appendChild(h('div', { class: 'pantalla' },
@@ -101,7 +109,9 @@
       App.ui.clear(container);
       var step = steps[current];
       var page = h('div', { class: 'pantalla leccion' });
-      page.appendChild(App.ui.backLink('#/camino', module.title));
+      page.appendChild(h('div', { class: 'fila-volver' },
+        App.ui.backLink('#/camino', module.title),
+        App.practice.canPractice(id) ? h('a', { href: '#/leccion/' + id + '/practicar', class: 'enlace chico' }, 'Practicar esta lección') : null));
       page.appendChild(h('header', { class: 'leccion-cabecera' },
         h('p', { class: 'sobretitulo' }, module.title + ' · paso ' + (current + 1) + ' de ' + steps.length),
         h('h1', { tabindex: '-1' }, lesson.title),
@@ -192,18 +202,27 @@
     function finish() {
       App.progress.introduceCards(lessonCardIds(lesson));
       App.progress.completeLesson(id);
-      if (App.plan) App.plan.markDone('leccion');
       App.achievements.check();
       var next = App.path.nextLesson();
       App.ui.clear(container);
+      // Al final, opcionales: escritura a mano y mini prueba (si la lección tiene con qué)
+      var base = '#/leccion/' + id + '/practicar/';
+      var extras = ['papel', 'prueba'].filter(function (mode) {
+        return App.practice.buildExercises(lesson, mode).length > 0;
+      });
       var page = h('div', { class: 'pantalla centro-vertical' },
         h('h1', { tabindex: '-1' }, '¡Lección terminada!'),
         h('p', { class: 'grande' }, lesson.title),
         lesson.items ? h('p', null, 'Estos caracteres entran a tu repaso. Volverán justo cuando haga falta para que se queden contigo.') : null,
+        extras.length ? h('section', { class: 'tarjeta opcionales' },
+          h('h2', null, 'Si te quedan ganas (opcional)'),
+          h('div', { class: 'acciones' }, extras.map(function (mode) {
+            return h('a', { href: base + mode, class: 'boton' }, App.practice.MODES[mode].title);
+          })),
+          h('p', { class: 'pista' }, 'Cuando quieras, también están en «Practicar esta lección».')) : null,
         h('div', { class: 'acciones columna' },
-          h('a', { href: '#/hoy', class: 'boton primario' }, 'Volver a «Hoy te toca»'),
-          next ? h('a', { href: '#/leccion/' + next, class: 'boton' }, 'Siguiente: ' + App.data.lessons[next].title) : null,
-          h('a', { href: '#/camino', class: 'boton' }, 'Ver el camino')));
+          next ? h('a', { href: '#/leccion/' + next, class: 'boton primario' }, 'Siguiente: ' + App.data.lessons[next].title) : null,
+          h('a', { href: '#/camino', class: 'boton' + (next ? '' : ' primario') }, 'Volver al camino')));
       container.appendChild(page);
       page.querySelector('h1').focus();
     }

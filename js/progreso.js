@@ -28,7 +28,9 @@
       createdAt: today,
       settings: {
         onboarded: false,
-        dailyMinutes: 90,
+        dailyMinutes: 90,     // minutos de la meta diaria
+        dailyGoalOn: true,    // meta diaria activada (desde el formato 3)
+        reviewCard: true,     // tarjeta «listos para repasar» en el Camino (formato 3)
         romaji: { hiragana: 'siempre', katakana: 'siempre' }, // siempre | tocar | nunca
         romajiTipSeen: { hiragana: false, katakana: false },
         fontSize: 'normal',   // normal | grande | muy-grande
@@ -40,8 +42,9 @@
       days: {},      // { '2026-12-01': { min, ans, ok } }
       goals: { current: null, completed: 0, history: [] },
       stamps: {},    // { 'primer-paso': '2026-12-01' }
-      plan: null,    // plan de "Hoy te toca" del día
-      counters: { reviews: 0, paper: 0, plans: 0 },
+      plan: null,    // plan de "Hoy te toca" (app 1.0–1.1). Ya no se usa; se conserva tal cual
+      counters: { reviews: 0, paper: 0, plans: 0 }, // plans = días con la meta diaria cumplida
+      dailyGoalDays: [], // días en que cumplió la meta diaria (desde el formato 3)
       placement: { done: false, date: null },
       dojo: emptyDojo() // estadísticas del Dōjō (desde el formato 2)
     };
@@ -114,6 +117,8 @@
     var s = isObj(raw.settings) ? raw.settings : {};
     base.settings.onboarded = bool(s.onboarded, false);
     base.settings.dailyMinutes = Math.round(num(s.dailyMinutes, 15, 240, 90));
+    base.settings.dailyGoalOn = bool(s.dailyGoalOn, true);
+    base.settings.reviewCard = bool(s.reviewCard, true);
     if (isObj(s.romaji)) {
       base.settings.romaji.hiragana = oneOf(s.romaji.hiragana, ['siempre', 'tocar', 'nunca'], 'siempre');
       base.settings.romaji.katakana = oneOf(s.romaji.katakana, ['siempre', 'tocar', 'nunca'], 'siempre');
@@ -197,6 +202,15 @@
     }
 
     base.dojo = sanitizeDojo(raw.dojo);
+
+    if (Array.isArray(raw.dailyGoalDays)) {
+      var seenDays = {};
+      base.dailyGoalDays = raw.dailyGoalDays.filter(function (d) {
+        if (!App.dates.isValidKey(d) || seenDays[d]) return false;
+        seenDays[d] = true;
+        return true;
+      }).sort().slice(-2000);
+    }
     return base;
   }
 
@@ -243,10 +257,17 @@
    *   1 → 2 (app 1.1.0): se añade "dojo" (estadísticas de la práctica libre).
    *          Todo lo demás (tarjetas, lecciones, días, metas, sellos, plan,
    *          contadores, ajustes, prueba inicial) se queda tal cual.
+   *   2 → 3 (app 1.2.0): se quitan las pestañas «Hoy te toca» y «Practicar».
+   *          Se añaden: settings.dailyGoalOn (la meta diaria, activada),
+   *          settings.reviewCard (la tarjeta de repaso del Camino, visible) y
+   *          dailyGoalDays (días con la meta diaria cumplida). Si el plan de
+   *          «Hoy te toca» de algún día quedó completo, ese día entra en
+   *          dailyGoalDays (ya contó para el sello; así no cuenta dos veces).
+   *          El "plan" viejo NO se borra: se queda guardado como estaba.
    *
-   * Para la próxima versión (3), añade otro "if" debajo, por ejemplo:
-   *   if (raw.formatVersion === 2) { raw.vocab = {}; raw.formatVersion = 3; }
-   * y súbele dataVersion a 3 en config.js. Las pruebas de pruebas.js
+   * Para la próxima versión (4), añade otro "if" debajo, por ejemplo:
+   *   if (raw.formatVersion === 3) { raw.vocab = {}; raw.formatVersion = 4; }
+   * y súbele dataVersion a 4 en config.js. Las pruebas de pruebas.js
    * comprueban que un progreso de ejemplo de cada versión se conserva.
    */
   function migrate(raw) {
@@ -255,6 +276,18 @@
     if (raw.formatVersion === 1) {
       if (!isObj(raw.dojo)) raw.dojo = emptyDojo();
       raw.formatVersion = 2;
+    }
+    if (raw.formatVersion === 2) {
+      if (!isObj(raw.settings)) raw.settings = {};
+      if (typeof raw.settings.dailyGoalOn !== 'boolean') raw.settings.dailyGoalOn = true;
+      if (typeof raw.settings.reviewCard !== 'boolean') raw.settings.reviewCard = true;
+      if (!Array.isArray(raw.dailyGoalDays)) {
+        raw.dailyGoalDays = [];
+        if (isObj(raw.plan) && raw.plan.completed === true && App.dates.isValidKey(raw.plan.date)) {
+          raw.dailyGoalDays.push(raw.plan.date);
+        }
+      }
+      raw.formatVersion = 3;
     }
     return raw;
   }
@@ -356,8 +389,9 @@
 
   /**
    * Otra pestaña de la app guardó el progreso. Lo tomamos para no pisarlo.
-   * Si esa pestaña es una versión VIEJA (formato anterior, sin Dōjō), se
-   * conservan las estadísticas del Dōjō de esta pestaña y se vuelve a guardar.
+   * Si esa pestaña es una versión VIEJA (formato anterior), se conserva lo que
+   * ella no conoce (las estadísticas del Dōjō, la meta diaria y la tarjeta de
+   * repaso) y se vuelve a guardar.
    */
   function externalChange(text) {
     if (!text || saveBlocked) return false;
@@ -365,10 +399,22 @@
       var raw = JSON.parse(text);
       var version = isObj(raw) && typeof raw.formatVersion === 'number' ? raw.formatVersion : 1;
       if (version > CONFIG.dataVersion) { saveBlocked = 'version-nueva'; return false; }
-      var keepDojo = version < CONFIG.dataVersion ? state.dojo : null;
+      var mine = state;
       state = sanitize(migrate(raw));
       state.formatVersion = CONFIG.dataVersion;
-      if (keepDojo) { state.dojo = keepDojo; save(); }
+      if (version < CONFIG.dataVersion) {
+        // Igual que al abrir: antes de convertir, el texto original queda en
+        // una copia. Si no se puede hacer, se usa en memoria pero no se guarda.
+        if (!backupOriginal(text, 'v' + version)) saveBlocked = 'sin-copia';
+        if (version < 2) state.dojo = mine.dojo;
+        if (version < 3) {
+          state.settings.dailyGoalOn = mine.settings.dailyGoalOn;
+          state.settings.reviewCard = mine.settings.reviewCard;
+          mine.dailyGoalDays.forEach(function (d) { if (state.dailyGoalDays.indexOf(d) === -1) state.dailyGoalDays.push(d); });
+          state.dailyGoalDays.sort();
+        }
+        save();
+      }
       return true;
     } catch (e) { return false; }
   }
@@ -507,17 +553,47 @@
     }
     var raw = parsed.data;
     raw.formatVersion = typeof parsed.formatVersion === 'number' ? parsed.formatVersion : 1;
+    var fromVersion = raw.formatVersion;
     var clean = sanitize(migrate(raw));
+    // Un archivo de antes del formato 3 no sabe de la meta diaria ni de la
+    // tarjeta de repaso: se mantienen las de este dispositivo
+    if (fromVersion < 3) {
+      clean.settings.dailyGoalOn = state.settings.dailyGoalOn;
+      clean.settings.reviewCard = state.settings.reviewCard;
+    }
     return { ok: true, state: clean, summary: summary(clean), exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt.slice(0, 10) : null };
   }
 
+  var IMPORT_COPIES = 3; // copias «antes de importar» que se conservan
+
+  /**
+   * Reemplaza el progreso (importar). Antes, lo que había queda en una copia
+   * NUEVA con fecha (…:respaldo-antes-de-importar-<número>); se conservan las
+   * 3 últimas, así importar dos veces seguidas no borra el progreso original.
+   * Devuelve true si quedó guardado; false si no se pudo (no se cambia nada).
+   */
   function replaceState(newState) {
-    // Antes de reemplazar (importar), lo que había queda guardado aparte
+    if (saveBlocked) return false;
     var before = JSON.stringify(state);
-    if (!backupOriginal(before, 'antes-de-importar', true)) saveBlocked = 'sin-copia';
+    var stamp = Date.now();
+    try { while (storage().getItem(backupKey('antes-de-importar-' + stamp)) !== null) stamp += 1; } catch (e) { return false; }
+    if (!backupOriginal(before, 'antes-de-importar-' + stamp)) return false;
+    try {
+      var prefix = backupKey('antes-de-importar-');
+      var keys = [];
+      var st = storage();
+      var n = typeof st.length === 'number' ? st.length : (st.data ? Object.keys(st.data).length : 0);
+      for (var i = 0; i < n; i++) {
+        var k = st.key ? st.key(i) : Object.keys(st.data)[i];
+        if (k && k.indexOf(prefix) === 0) keys.push(k);
+      }
+      keys.sort(function (a, b) { return +a.slice(prefix.length) - +b.slice(prefix.length); });
+      keys.slice(0, Math.max(0, keys.length - IMPORT_COPIES)).forEach(function (k) { st.removeItem(k); });
+    } catch (e) { /* limpiar copias viejas no es imprescindible */ }
     state = sanitize(newState);
     state.formatVersion = CONFIG.dataVersion;
     save();
+    return storageWorks;
   }
 
   function resetAll() {
