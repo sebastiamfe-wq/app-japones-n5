@@ -127,6 +127,10 @@
     eq(C('tsuzuku', 'つづく'), 'ok');
     eq(C('wokka', 'ウォッカ'), 'ok');
     eq(C('kyo', 'きょう'), 'casi');
+    // Hepburn tradicional con «m» antes de p, b, m
+    eq(C('tempura', 'てんぷら'), 'ok');
+    eq(C('sampo', 'さんぽ'), 'ok');
+    eq(C('shimbun', 'しんぶん'), 'ok');
   });
 
   // =====================================================================
@@ -344,7 +348,7 @@
       var w = s.when;
       if (w.type === 'lesson') ok(App.data.lessons[w.id], s.id + ': lección inexistente ' + w.id);
       else if (w.type === 'module') ok(App.path.moduleById(w.id), s.id + ': módulo inexistente');
-      else ok(['days', 'hours', 'mastered', 'goals', 'reviews', 'paper', 'plans'].indexOf(w.type) !== -1 && w.n > 0, s.id + ': condición rara');
+      else ok(['days', 'hours', 'mastered', 'goals', 'reviews', 'paper', 'plans', 'dojoSesiones', 'dojoEjercicios', 'dojoTemas'].indexOf(w.type) !== -1 && w.n > 0, s.id + ': condición rara');
     });
   });
 
@@ -372,13 +376,413 @@
     original.cards['kana:か'] = App.srs.review(null, true, D0);
     original.days[D0] = { min: 30, ans: 10, ok: 9 };
     original.stamps['primer-paso'] = D0;
-    var text = JSON.stringify({ app: window.APP_CONFIG.exportId, formatVersion: 1, data: original });
+    var text = JSON.stringify({ app: window.APP_CONFIG.exportId, formatVersion: window.APP_CONFIG.dataVersion, data: original });
     var result = App.progress.parseImport(text);
     ok(result.ok, result.error);
     eq(result.state.cards['kana:か'].stage, 1);
     eq(result.state.days[D0].min, 30);
     eq(result.summary.daysStudied, 1);
     eq(result.summary.stamps, 1);
+  });
+
+
+  // =====================================================================
+  // 5. Migración del progreso (formato 1 → 2) — ¡no perder nada!
+  // =====================================================================
+  // Comparación profunda que no depende del orden de las claves
+  function deepEq(a, b, path) {
+    path = path || 'raíz';
+    if (a === b) return;
+    if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') {
+      throw new Error(path + ': se esperaba ' + JSON.stringify(b) + ' y salió ' + JSON.stringify(a));
+    }
+    if (Array.isArray(a) !== Array.isArray(b)) throw new Error(path + ': uno es lista y el otro no');
+    var ka = Object.keys(a).sort(), kb = Object.keys(b).sort();
+    if (ka.join(',') !== kb.join(',')) throw new Error(path + ': claves distintas [' + ka.join(',') + '] vs [' + kb.join(',') + ']');
+    ka.forEach(function (k) { deepEq(a[k], b[k], path + '.' + k); });
+  }
+  function copy(x) { return JSON.parse(JSON.stringify(x)); }
+
+  // Almacén de mentira: así las pruebas NUNCA tocan el progreso real
+  function fakeStorage(initial) {
+    var data = {};
+    Object.keys(initial || {}).forEach(function (k) { data[k] = initial[k]; });
+    return {
+      data: data,
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+      setItem: function (k, v) { data[k] = String(v); },
+      removeItem: function (k) { delete data[k]; }
+    };
+  }
+  function withStorage(fake, fn) {
+    App.progress.useStorage(fake);
+    App.progress._resetBlock();
+    try { fn(); } finally { App.progress.useStorage(null); App.progress._resetBlock(); }
+  }
+  var KEY = window.APP_CONFIG.storageKey;
+  var V1 = App.testFixtures.progressV1;
+  var V1_SECTIONS = ['createdAt', 'settings', 'cards', 'lessons', 'days', 'goals', 'stamps', 'plan', 'counters', 'placement'];
+
+  test('migración: el formato actual es el 2', function () {
+    eq(window.APP_CONFIG.dataVersion, 2);
+    eq(App.progress.defaults().formatVersion, 2);
+    deepEq(App.progress.defaults().dojo, App.progress.emptyDojo());
+  });
+  test('migración: el progreso de ejemplo (formato 1) se conserva intacto', function () {
+    var migrated = App.progress.sanitize(App.progress.migrate(copy(V1.data)));
+    eq(migrated.formatVersion, 2, 'versión');
+    V1_SECTIONS.forEach(function (k) { deepEq(migrated[k], V1.data[k], k); });
+    deepEq(migrated.dojo, App.progress.emptyDojo(), 'dojo');
+    // Y no aparece nada inventado
+    eq(Object.keys(migrated).sort().join(','), V1_SECTIONS.concat(['formatVersion', 'dojo']).sort().join(','));
+  });
+  test('migración: se conservan los resúmenes (dominados, días, sellos, horas)', function () {
+    var before = App.progress.summary(App.progress.sanitize(copy(V1.data)));
+    var after = App.progress.summary(App.progress.sanitize(App.progress.migrate(copy(V1.data))));
+    ['daysStudied', 'lastDay', 'hours', 'minutes', 'mastered', 'learned', 'lessons', 'stamps'].forEach(function (k) {
+      eq(after[k], before[k], k);
+    });
+    eq(after.mastered, 2); eq(after.lessons, 3); eq(after.stamps, 4); eq(after.daysStudied, 3);
+  });
+  test('migración: un archivo exportado con la versión anterior se puede importar', function () {
+    var result = App.progress.parseImport(JSON.stringify(V1));
+    ok(result.ok, result.error);
+    V1_SECTIONS.forEach(function (k) { deepEq(result.state[k], V1.data[k], k); });
+    eq(result.state.formatVersion, 2);
+    eq(result.summary.dojo, 0);
+    eq(result.exportedAt, '2026-12-01');
+  });
+  test('migración: un archivo viejo sin formatVersion también se importa', function () {
+    var old = copy(V1);
+    delete old.formatVersion;
+    delete old.data.formatVersion;
+    var result = App.progress.parseImport(JSON.stringify(old));
+    ok(result.ok, result.error);
+    deepEq(result.state.cards, V1.data.cards, 'cards');
+  });
+  test('migración: al abrir la app se migra lo guardado y se deja una copia del original', function () {
+    var original = JSON.stringify(V1.data);
+    var fake = fakeStorage({});
+    fake.data[KEY] = original;
+    withStorage(fake, function () {
+      var s = App.progress.load();
+      V1_SECTIONS.forEach(function (k) { deepEq(s[k], V1.data[k], k); });
+      eq(s.formatVersion, 2);
+      eq(fake.getItem(App.progress.backupKey('v1')), original, 'copia del original');
+      App.progress.save();
+      var stored = JSON.parse(fake.getItem(KEY));
+      eq(stored.formatVersion, 2, 'guardado con el formato nuevo');
+      V1_SECTIONS.forEach(function (k) { deepEq(stored[k], V1.data[k], 'guardado.' + k); });
+      // Al volver a abrir: ya está en el formato 2, la copia sigue igual
+      var again = App.progress.load();
+      V1_SECTIONS.forEach(function (k) { deepEq(again[k], V1.data[k], 'otra vez.' + k); });
+      eq(fake.getItem(App.progress.backupKey('v1')), original, 'la copia no cambia');
+    });
+  });
+  function backupsOf(fake, prefix) {
+    return Object.keys(fake.data).filter(function (k) { return k.indexOf(App.progress.backupKey(prefix)) === 0; })
+      .map(function (k) { return fake.data[k]; });
+  }
+  test('migración: un guardado dañado no se borra: queda una copia aparte (y no pisa copias anteriores)', function () {
+    var fake = fakeStorage({});
+    fake.data[KEY] = '{"cards": {roto';
+    fake.data[App.progress.backupKey('danado-1')] = 'copia de otra vez';
+    withStorage(fake, function () {
+      var s = App.progress.load();
+      eq(Object.keys(s.cards).length, 0);
+      var copies = backupsOf(fake, 'danado-');
+      ok(copies.indexOf('{"cards": {roto') !== -1, 'falta la copia nueva');
+      ok(copies.indexOf('copia de otra vez') !== -1, 'se pisó la copia anterior');
+    });
+  });
+  test('migración: si no se puede hacer la copia, no se guarda encima', function () {
+    var fake = fakeStorage({});
+    var original = JSON.stringify(V1.data);
+    fake.data[KEY] = original;
+    var realSet = fake.setItem;
+    fake.setItem = function (k, v) { if (k.indexOf(':respaldo-') !== -1) throw new Error('lleno'); realSet(k, v); };
+    withStorage(fake, function () {
+      App.progress.load();
+      eq(App.progress.saveBlocked, 'sin-copia');
+      App.progress.recordActivity(true);
+      eq(fake.getItem(KEY), original, 'lo guardado no debe cambiar');
+    });
+    // Lo mismo con un guardado dañado
+    var fake2 = fakeStorage({});
+    fake2.data[KEY] = '{roto';
+    fake2.setItem = function (k, v) { if (k.indexOf(':respaldo-') !== -1) throw new Error('lleno'); fake2.data[k] = v; };
+    withStorage(fake2, function () {
+      App.progress.load();
+      App.progress.save();
+      eq(fake2.getItem(KEY), '{roto', 'no se pisa el guardado dañado sin copia');
+    });
+  });
+  test('migración: un progreso de una versión más nueva no se recorta', function () {
+    var fake = fakeStorage({});
+    var future = copy(V1.data);
+    future.formatVersion = 3; future.vocab = { 'ねこ': 1 };
+    fake.data[KEY] = JSON.stringify(future);
+    withStorage(fake, function () {
+      App.progress.load();
+      eq(App.progress.saveBlocked, 'version-nueva');
+      App.progress.recordActivity(true);
+      deepEq(JSON.parse(fake.getItem(KEY)), future, 'se conserva tal cual');
+    });
+  });
+  test('importar: lo que había queda en una copia (también el Dōjō)', function () {
+    var fake = fakeStorage({});
+    withStorage(fake, function () {
+      var s = App.progress.defaults();
+      s.dojo.answered = 9; s.dojo.correct = 4;
+      App.progress.replaceState(s);
+      var result = App.progress.parseImport(JSON.stringify(V1));
+      App.progress.replaceState(result.state);
+      var saved = JSON.parse(fake.getItem(App.progress.backupKey('antes-de-importar')));
+      eq(saved.dojo.answered, 9, 'el Dōjō de antes quedó en la copia');
+      deepEq(App.progress.state.cards, V1.data.cards, 'se importó');
+    });
+  });
+  test('otra pestaña con la versión vieja no borra el Dōjō', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.sanitize(App.progress.migrate(copy(V1.data)));
+      s.dojo.answered = 5; s.dojo.correct = 3;
+      App.progress.replaceState(s);
+      var oldTab = copy(V1.data);
+      oldTab.days['2026-12-02'] = { min: 3, ans: 2, ok: 2 };
+      ok(App.progress.externalChange(JSON.stringify(oldTab)));
+      eq(App.progress.state.dojo.answered, 5, 'Dōjō conservado');
+      eq(App.progress.state.days['2026-12-02'].ans, 2, 'lo nuevo de la otra pestaña también');
+    });
+  });
+  test('migración: el formato 2 se carga igual (no se migra dos veces)', function () {
+    var v2 = App.progress.sanitize(App.progress.migrate(copy(V1.data)));
+    v2.dojo.answered = 7; v2.dojo.correct = 5; v2.dojo.sessions = 1;
+    v2.dojo.topics['hira-confusos'] = { ans: 7, ok: 5, first: '2026-12-02', last: '2026-12-02', days: { '2026-12-02': [7, 5] } };
+    var again = App.progress.sanitize(App.progress.migrate(copy(v2)));
+    deepEq(again, v2);
+  });
+  test('exportar e importar incluye las estadísticas del Dōjō', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.sanitize(App.progress.migrate(copy(V1.data)));
+      s.dojo = { answered: 12, correct: 9, sessions: 2, amount: 20,
+        topics: { 'tsu-largas': { ans: 12, ok: 9, first: '2026-12-01', last: '2026-12-02', days: { '2026-12-01': [5, 3], '2026-12-02': [7, 6] } } } };
+      App.progress.replaceState(s);
+      var text = App.progress.exportText();
+      var parsed = JSON.parse(text);
+      eq(parsed.formatVersion, 2);
+      var result = App.progress.parseImport(text);
+      ok(result.ok, result.error);
+      deepEq(result.state.dojo, s.dojo, 'dojo');
+      V1_SECTIONS.forEach(function (k) { deepEq(result.state[k], V1.data[k], k); });
+      eq(result.summary.dojo, 12);
+    });
+  });
+  test('progreso: datos raros del Dōjō se corrigen sin romper nada', function () {
+    var s = App.progress.sanitize({ dojo: { answered: -3, correct: 99, amount: 7, sessions: 'x',
+      topics: { '<b>': { ans: 1 }, 'ok-id': { ans: 2, ok: 5, days: { 'ayer': [1, 1], '2026-12-02': [3, 9], '2026-12-03': 'x' } } } } });
+    eq(s.dojo.answered, 0); eq(s.dojo.correct, 0); eq(s.dojo.amount, 10); eq(s.dojo.sessions, 0);
+    ok(!s.dojo.topics['<b>'], 'identificador peligroso aceptado');
+    eq(s.dojo.topics['ok-id'].ok, 2, 'aciertos no pueden superar respuestas');
+    eq(Object.keys(s.dojo.topics['ok-id'].days).join(','), '2026-12-02');
+    eq(s.dojo.topics['ok-id'].days['2026-12-02'][1], 3);
+  });
+
+  // =====================================================================
+  // 6. Motor de ejercicios (genérico)
+  // =====================================================================
+  var E = App.engine;
+  function fin(ex) { return E.finalize(ex, 'prueba'); }
+
+  test('motor: reconocer (escribir o elegir la lectura)', function () {
+    eq(E.check.reconocer({ show: 'し', reading: 'shi' }, 'shi'), 'ok');
+    eq(E.check.reconocer({ show: 'し', reading: 'shi' }, 'si'), 'ok', 'forma de teclado');
+    eq(E.check.reconocer({ show: 'ティ', reading: 'ti' }, 'thi'), 'ok', 'se acepta lo que se teclea');
+    eq(E.check.reconocer({ show: 'し', reading: 'shi' }, 'chi'), 'no');
+    eq(E.check.reconocer({ show: 'おばあさん', reading: 'obāsan' }, 'obaasan'), 'ok');
+    eq(E.check.reconocer({ show: 'おばあさん', reading: 'obāsan' }, 'obasan'), 'casi');
+    eq(E.check.reconocer({ show: 'コーヒーと ケーキ', reading: 'kōhī to kēki' }, 'koohii to keeki'), 'ok');
+    eq(E.check.reconocer({ show: 'ぬ', reading: 'nu', options: ['nu', 'me'], answer: 'nu' }, 'me'), 'no');
+  });
+  test('motor: elegir, oído, completar y encontrar el error', function () {
+    ok(E.check.elegir({ answer: 'ぬ' }, 'ぬ')); ok(!E.check.elegir({ answer: 'ぬ' }, 'め'));
+    ok(E.check.oido({ answer: 1 }, 1)); ok(!E.check.oido({ answer: 1 }, 0));
+    ok(E.check.completar({ answer: 'は' }, 'は')); ok(!E.check.completar({ answer: 'は' }, 'わ'));
+    var err = { pieces: ['い', 'め'], wrong: 1, fix: 'ぬ' };
+    ok(E.check.error(err, 1)); ok(!E.check.error(err, 0));
+    eq(E.errorFixed(err), 'いぬ');
+  });
+  test('motor: ordenar bloques (también con bloques repetidos)', function () {
+    var ex = { blocks: ['き', 'ょ', 'う'] };
+    ok(E.check.ordenar(ex, ['き', 'ょ', 'う']));
+    ok(!E.check.ordenar(ex, ['ょ', 'き', 'う']));
+    ok(E.check.ordenar({ blocks: ['こ', 'こ'] }, ['こ', 'こ']));
+    ok(E.check.ordenar({ blocks: ['わたし', 'の', 'カメラ'] }, ['わたし', 'の', 'カメラ']));
+  });
+  test('motor: dictado acepta, avisa «casi» y rechaza', function () {
+    var ex = { word: 'きって' };
+    eq(E.check.dictado(ex, 'きって'), 'ok');
+    eq(E.check.dictado(ex, 'きて'), 'casi');
+    eq(E.check.dictado(ex, 'ねこ'), 'no');
+    eq(E.check.dictado({ word: 'コーヒー' }, 'コーヒー'), 'ok');
+  });
+  test('motor: finalize completa explicación, lo que hay que saber y la clave', function () {
+    var ex = fin({ type: 'reconocer', show: 'きって', reading: 'kitte' });
+    ok(ex.explain.indexOf('pausa') !== -1, 'la explicación desglosa la っ: ' + ex.explain);
+    eq(ex.needs.join(','), 'きって');
+    ok(ex.key && ex.topic === 'prueba');
+    var o = fin({ type: 'oido', options: [{ jp: 'きて', meaning: 'ven' }, { jp: 'きって', meaning: 'estampilla' }], answer: 0, explain: 'x' });
+    eq(o.options[1].romaji, 'kitte');
+  });
+  test('motor: validate detecta ejercicios mal hechos', function () {
+    function bad(ex, why) { ok(E.validate(fin(ex)).length > 0, 'debería fallar: ' + why); }
+    function good(ex) { var p = E.validate(fin(ex)); ok(!p.length, p.join('; ')); }
+    good({ type: 'elegir', prompt: '¿?', options: ['ぬ', 'め'], answer: 'ぬ', explain: 'ぬ termina con un lazo; め no.' });
+    bad({ type: 'elegir', prompt: '¿?', options: ['ぬ', 'め'], answer: 'ね', explain: 'x' }, 'respuesta fuera de las opciones');
+    bad({ type: 'elegir', prompt: '¿?', options: ['ぬ', 'ぬ'], answer: 'ぬ', explain: 'x' }, 'opciones repetidas');
+    bad({ type: 'elegir', prompt: '¿?', options: ['ぬ', 'め'], answer: 'ぬ' }, 'sin explicación');
+    bad({ type: 'completar', text: '＿＿', options: ['は', 'わ'], answer: 'は', explain: 'x' }, 'dos huecos');
+    bad({ type: 'oido', options: [{ jp: 'じ', meaning: 'a' }, { jp: 'ぢ', meaning: 'b' }], answer: 0, explain: 'x' }, 'suenan igual');
+    bad({ type: 'error', pieces: ['い', 'ぬ'], wrong: 1, fix: 'ぬ', explain: 'x' }, 'fix igual a la pieza');
+    bad({ type: 'ordenar', blocks: ['あ'], explain: 'x' }, 'un solo bloque');
+    bad({ type: 'reconocer', show: 'ねこ', reading: 'inu' }, 'lectura que no corresponde');
+    bad({ type: 'inventado' }, 'tipo desconocido');
+  });
+  test('motor: marca de frases ([は]) se lee bien', function () {
+    var p = E.parseMarked('わたし[は] がくせいです。');
+    eq(p.plain, 'わたしは がくせいです。'); eq(p.index, 3); eq(p.char, 'は');
+    ok(!E.parseMarked('[は][は]'), 'dos marcas'); ok(!E.parseMarked('はは'), 'sin marca');
+  });
+  test('motor: solo salen ejercicios con lo que ya conoce', function () {
+    var knownSet = { 'あ': true, 'お': true, 'い': true };
+    var topic = App.dojo.topicById('hira-confusos');
+    var list = E.build(topic, function (t) { return !!knownSet[t]; });
+    ok(list.length > 0, 'debería haber algo con あ/お');
+    list.forEach(function (ex) {
+      ex.needs.forEach(function (w) {
+        App.kana.tokens(w).forEach(function (t) { ok(knownSet[t] || !/[ぁ-ゖァ-ヺー]/.test(t), ex.key + ' usa ' + t); });
+      });
+    });
+    eq(E.build(topic, function () { return false; }).length, 0, 'sin nada aprendido no hay ejercicios');
+  });
+  test('motor: pick elige la cantidad pedida, variada y sin repetir', function () {
+    var pool = E.build(App.dojo.topicById('hira-confusos'));
+    var ten = E.pick(pool, 10);
+    eq(ten.length, 10);
+    var keys = ten.map(function (e) { return e.key; });
+    keys.forEach(function (k, i) { eq(keys.indexOf(k), i, 'repetido ' + k); });
+    var types = {}; ten.forEach(function (e) { types[e.type] = true; });
+    ok(Object.keys(types).length >= 4, 'poca variedad: ' + Object.keys(types).join(','));
+    for (var i = 1; i < ten.length; i++) ok(ten[i].type !== ten[i - 1].type, 'dos ' + ten[i].type + ' seguidos');
+    // Evita los ya vistos
+    var avoid = {}; keys.forEach(function (k) { avoid[k] = true; });
+    E.pick(pool, 10, avoid).forEach(function (e) { ok(!avoid[e.key], 'repitió uno ya visto'); });
+    // Con pocos ejercicios, repite hasta completar (no se queda corto)
+    eq(E.pick(pool.slice(0, 3), 10).length, 10);
+    eq(E.pick([], 10).length, 0);
+  });
+
+  // =====================================================================
+  // 7. Datos de los temas del Dōjō
+  // =====================================================================
+  test('dōjō: los 10 temas existen, con id único', function () {
+    var ids = App.data.dojoTopics.map(function (t) { return t.id; });
+    eq(ids.length, 10);
+    ids.forEach(function (id, i) { eq(ids.indexOf(id), i, 'repetido ' + id); });
+  });
+  App.data.dojoTopics.forEach(function (topic) {
+    test('dōjō: tema «' + topic.id + '» bien formado (ficha, desbloqueo, ejercicios)', function () {
+      var p = E.validateTopic(topic);
+      ok(!p.length, p.slice(0, 6).join(' | '));
+      ok(E.build(topic).length >= 10, 'muy pocos ejercicios con todo aprendido');
+    });
+  });
+  test('dōjō: todos los pares mínimos son del tipo correcto y suenan distinto', function () {
+    var expected = { 'tsu-largas': 'tsu-largas', 'tenten-maru': 'tenten', 'combinaciones': 'pequenas' };
+    var count = 0;
+    App.data.dojoTopics.forEach(function (t) {
+      ((t.content && t.content.pairs) || []).forEach(function (pr) {
+        count++;
+        eq(E.minimalPairKind(pr.a.jp, pr.b.jp), expected[t.id], pr.a.jp + '/' + pr.b.jp);
+        ok(pr.a.meaning !== pr.b.meaning, pr.a.jp + '/' + pr.b.jp + ': mismo significado');
+      });
+    });
+    ok(count >= 15, 'pocos pares mínimos');
+    eq(E.minimalPairKind('きて', 'きって'), 'tsu-largas');
+    eq(E.minimalPairKind('ここ', 'こうこう'), 'tsu-largas');
+    eq(E.minimalPairKind('かき', 'かぎ'), 'tenten');
+    eq(E.minimalPairKind('びょういん', 'びよういん'), 'pequenas');
+    eq(E.minimalPairKind('ねこ', 'いぬ'), null);
+  });
+  test('dōjō: frases con は, へ y を — de cada caso hay varias', function () {
+    var s = App.dojo.topicById('ha-he-wo').content.sentences;
+    var count = {};
+    s.forEach(function (x) { var p = E.parseMarked(x.text); var k = p.char + x.reading; count[k] = (count[k] || 0) + 1; });
+    ok(count['はwa'] >= 3, 'は = wa'); ok(count['はha'] >= 3, 'は = ha');
+    ok(count['へe'] >= 3, 'へ = e'); ok(count['へhe'] >= 2, 'へ = he'); ok(count['をo'] >= 3, 'を = o');
+    ok(!count['をwo'], 'を nunca se lee wo');
+  });
+  test('dōjō: opciones de un solo kana nunca suenan igual (20 generaciones al azar)', function () {
+    for (var round = 0; round < 20; round++) App.data.dojoTopics.forEach(function (t) {
+      E.build(t).forEach(function (ex) {
+        if (!ex.options || ex.type === 'oido') return;
+        // En «completar» de は/へ/を se pregunta cómo se ESCRIBE (を u お): ahí
+        // que suenen igual es justamente el punto.
+        if (t.id === 'ha-he-wo' && ex.type === 'completar') return;
+        var sounds = ex.options.map(function (o) { var it = App.kana.get(o); return it ? it.romaji : o; });
+        sounds.forEach(function (x, i) { eq(sounds.indexOf(x), i, ex.key + ': dos opciones suenan «' + x + '»'); });
+      });
+    });
+  });
+
+  // =====================================================================
+  // 8. El Dōjō no toca el camino
+  // =====================================================================
+  test('dōjō: practicar no cambia tarjetas, lecciones ni desbloqueos', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.sanitize(App.progress.migrate(copy(V1.data)));
+      App.progress.replaceState(s);
+      var st = App.progress.state;
+      var cardsBefore = JSON.stringify(st.cards);
+      var lessonsBefore = JSON.stringify(st.lessons);
+      var stampsBefore = JSON.stringify(st.stamps);
+      var otherBefore = JSON.stringify([st.goals, st.plan, st.counters, st.settings, st.placement, st.createdAt]);
+      var statusBefore = App.data.modules.map(App.path.moduleStatus).join(',');
+      var openBefore = App.data.dojoTopics.map(App.dojo.isOpen).join(',');
+      for (var i = 0; i < 30; i++) App.dojo.record('hira-confusos', i % 3 !== 0);
+      App.dojo.record('tsu-largas', false);
+      App.dojo.finishSession();
+      eq(JSON.stringify(st.cards), cardsBefore, 'tarjetas del repaso');
+      eq(JSON.stringify(st.lessons), lessonsBefore, 'lecciones');
+      eq(JSON.stringify(st.stamps), stampsBefore, 'sellos (los entrega logros.js, no el Dōjō)');
+      eq(JSON.stringify([st.goals, st.plan, st.counters, st.settings, st.placement, st.createdAt]), otherBefore, 'metas, plan, contadores, ajustes');
+      eq(App.data.modules.map(App.path.moduleStatus).join(','), statusBefore, 'módulos');
+      eq(App.data.dojoTopics.map(App.dojo.isOpen).join(','), openBefore, 'temas abiertos');
+      eq(st.dojo.answered, 31); eq(st.dojo.correct, 20); eq(st.dojo.sessions, 1);
+      eq(st.dojo.topics['hira-confusos'].ans, 30);
+      eq(App.dojo.practicedTopics(), 2);
+      eq(App.dojo.recent('hira-confusos').pct, 67);
+    });
+  });
+  test('dōjō: los temas se abren al terminar su lección', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      var t = App.dojo.topicById('ha-he-wo');
+      ok(!App.dojo.isOpen(t), 'debería estar cerrado');
+      ok(App.dojo.lockedText(t).indexOf(App.data.lessons['hira-particulas'].title) !== -1, 'el aviso nombra la lección');
+      App.progress.completeLesson('hira-particulas');
+      ok(App.dojo.isOpen(t), 'debería abrirse');
+    });
+  });
+  test('dōjō: «temas para reforzar» solo con suficientes respuestas', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.defaults();
+      App.progress.replaceState(s);
+      App.progress.completeLesson('hira-sokuon');
+      for (var i = 0; i < 5; i++) App.dojo.record('tsu-largas', false);
+      eq(App.dojo.toReinforce().length, 0, 'con 5 respuestas todavía no se sugiere');
+      for (i = 0; i < 10; i++) App.dojo.record('tsu-largas', i < 3);
+      eq(App.dojo.toReinforce().map(function (t) { return t.id; }).join(','), 'tsu-largas');
+    });
   });
 
   // ---------------------------------------------------------------------

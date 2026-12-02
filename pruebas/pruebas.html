@@ -14,7 +14,7 @@
 </head>
 <body>
   <h1>Pruebas automáticas</h1>
-  <p>Esta página carga los mismos archivos que la app y revisa el convertidor de romaji, el repaso espaciado, los datos y el guardado.
+  <p>Esta página carga los mismos archivos que la app y revisa el convertidor de romaji, el repaso espaciado, los datos, el guardado y su migración, el motor de ejercicios y los temas del Dōjō. Nunca toca tu progreso real (usa un almacén de mentira).
      También se pueden correr en la terminal con <code>node pruebas/ejecutar-node.js</code>.</p>
   <p id="resumen"></p>
   <ul id="lista"></ul>
@@ -33,9 +33,13 @@
   <script src="../js/datos/lecciones-katakana.js"></script>
   <script src="../js/datos/lecciones-pronunciacion.js"></script>
   <script src="../js/datos/sellos.js"></script>
+  <script src="../js/datos/dojo-temas.js"></script>
   <script src="../js/kana.js"></script>
   <script src="../js/progreso.js"></script>
   <script src="../js/avance.js"></script>
+  <script src="../js/motor.js"></script>
+  <script src="../js/dojo.js"></script>
+  <script src="progreso-v1-ejemplo.js"></script>
   <script src="pruebas.js"></script>
   <script>
     // Mostramos los resultados (con textContent, nunca innerHTML)

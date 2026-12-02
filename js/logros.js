@@ -124,6 +124,9 @@
       case 'reviews': return s.counters.reviews >= when.n;
       case 'paper': return s.counters.paper >= when.n;
       case 'plans': return s.counters.plans >= when.n;
+      case 'dojoSesiones': return s.dojo.sessions >= when.n;
+      case 'dojoEjercicios': return s.dojo.answered >= when.n;
+      case 'dojoTemas': return App.dojo ? App.dojo.practicedTopics() >= when.n : false;
       default: return false;
     }
   }

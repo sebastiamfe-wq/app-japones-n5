@@ -11,7 +11,15 @@
     { id: 'como', title: 'Cómo funciona la app', body: [
       ['p', 'Cada día, «Hoy te toca» te arma un plan según tu tiempo: repaso, lección nueva, práctica, escritura a mano y una mini prueba. Los minutos son orientativos; puedes dejarlo a medias y seguir después.'],
       ['p', 'Los caracteres que aprendes vuelven en el repaso justo antes de que se te olviden. Un carácter queda «dominado» cuando lo aciertas en días distintos.'],
+      ['p', 'Además del camino, en el Dōjō puedes practicar libremente el tema que quieras.'],
       ['p', 'Cada etapa del camino se abre cuando la anterior queda firme.']
+    ] },
+    { id: 'dojo', title: 'El Dōjō: práctica libre', body: [
+      ['p', 'Un dōjō (道場) es el lugar donde se entrena. En la pestaña «Dōjō» eliges un tema (por ejemplo, los hiragana que se confunden) y lo practicas cuando quieras, aparte del camino.'],
+      ['p', 'Los temas se abren a medida que avanzas en el camino. Cada uno tiene una ficha con lo clave (que puedes imprimir para tu cuaderno) y ejercicios variados: elegir, completar, encontrar el error, ordenar bloques, escuchar pares de palabras, escribir en el cuaderno…'],
+      ['p', 'Eliges cuánto practicar: 10 ejercicios, 20, o «Libre» hasta que decidas parar. No hay reloj.'],
+      ['p', 'Lo que haces en el Dōjō no cambia tu camino: no mueve tu repaso, no cambia lo dominado ni lo desbloqueado. Sí cuenta como día de estudio (y suma para las metas y sellos de días). Dentro de cada tema verás tus aciertos y cómo han cambiado.'],
+      ['p', 'Si un tema te está costando, el Dōjō te lo sugerirá en «Temas para reforzar». Es solo una sugerencia.']
     ] },
     { id: 'instalar', title: 'Instalar la app', body: [
       ['h3', 'Android (Chrome)'],

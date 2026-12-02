@@ -2,6 +2,7 @@
 
 App web para aprender japonés nivel **N5** desde cero, paso a paso y sin presión.
 Fase 1: escritura japonesa, hiragana, katakana y pronunciación.
+Versión 1.1: el **Dōjō** (道場), práctica libre por temas, aparte del camino.
 
 - Funciona abriendo `index.html` con doble clic, o publicada (GitHub Pages) como app instalable que funciona sin internet.
 - HTML, CSS y JavaScript puro, sin librerías ni CDNs.

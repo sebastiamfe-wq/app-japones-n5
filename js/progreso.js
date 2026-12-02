@@ -42,8 +42,22 @@
       stamps: {},    // { 'primer-paso': '2026-12-01' }
       plan: null,    // plan de "Hoy te toca" del día
       counters: { reviews: 0, paper: 0, plans: 0 },
-      placement: { done: false, date: null }
+      placement: { done: false, date: null },
+      dojo: emptyDojo() // estadísticas del Dōjō (desde el formato 2)
     };
+  }
+
+  /**
+   * Datos del Dōjō (práctica libre). Son SOLO estadísticas: el Dōjō nunca
+   * toca las tarjetas del repaso, las lecciones ni los desbloqueos.
+   *   answered / correct  ejercicios respondidos y acertados (en total)
+   *   sessions            entrenamientos terminados
+   *   amount              última cantidad elegida: 10, 20 o 0 (= libre)
+   *   topics              { 'hira-confusos': { ans, ok, first, last,
+   *                         days: { '2026-12-02': [respondidos, acertados] } } }
+   */
+  function emptyDojo() {
+    return { answered: 0, correct: 0, sessions: 0, amount: 10, topics: {} };
   }
 
   // ------------------------------------------------------------------
@@ -181,18 +195,67 @@
       base.placement.done = bool(raw.placement.done, false);
       base.placement.date = raw.placement.date ? dateOr(raw.placement.date, null) : null;
     }
+
+    base.dojo = sanitizeDojo(raw.dojo);
     return base;
   }
 
+  var DOJO_DAYS_KEPT = 180; // días de historial que se guardan por tema
+
+  function sanitizeDojo(d) {
+    var out = emptyDojo();
+    if (!isObj(d)) return out;
+    out.answered = Math.round(num(d.answered, 0, 1e7, 0));
+    out.correct = Math.min(out.answered, Math.round(num(d.correct, 0, 1e7, 0)));
+    out.sessions = Math.round(num(d.sessions, 0, 1e6, 0));
+    out.amount = oneOf(d.amount, [10, 20, 0], 10);
+    if (isObj(d.topics)) {
+      Object.keys(d.topics).slice(0, 300).forEach(function (id) {
+        var t = d.topics[id];
+        if (!idOk(id) || !isObj(t)) return;
+        var ans = Math.round(num(t.ans, 0, 1e7, 0));
+        var topic = {
+          ans: ans,
+          ok: Math.min(ans, Math.round(num(t.ok, 0, 1e7, 0))),
+          first: t.first ? dateOr(t.first, null) : null,
+          last: t.last ? dateOr(t.last, null) : null,
+          days: {}
+        };
+        if (isObj(t.days)) {
+          Object.keys(t.days).filter(App.dates.isValidKey).sort().slice(-DOJO_DAYS_KEPT).forEach(function (key) {
+            var v = t.days[key];
+            if (!Array.isArray(v)) return;
+            var a = Math.round(num(v[0], 0, 1e5, 0));
+            if (a > 0) topic.days[key] = [a, Math.min(a, Math.round(num(v[1], 0, 1e5, 0)))];
+          });
+        }
+        out.topics[id] = topic;
+      });
+    }
+    return out;
+  }
+
   /**
-   * Migraciones entre versiones del formato. Hoy solo existe la versión 1.
-   * Ejemplo para el futuro (versión 2):
-   *   if (raw.formatVersion === 1) { raw.vocab = {}; raw.formatVersion = 2; }
+   * Migraciones entre versiones del formato. Cada paso convierte la versión
+   * N en la N+1 y SOLO AÑADE cosas: nunca borra ni renombra lo que ya había.
+   * Después, sanitize() valida el resultado campo por campo.
+   *
+   *   1 → 2 (app 1.1.0): se añade "dojo" (estadísticas de la práctica libre).
+   *          Todo lo demás (tarjetas, lecciones, días, metas, sellos, plan,
+   *          contadores, ajustes, prueba inicial) se queda tal cual.
+   *
+   * Para la próxima versión (3), añade otro "if" debajo, por ejemplo:
+   *   if (raw.formatVersion === 2) { raw.vocab = {}; raw.formatVersion = 3; }
+   * y súbele dataVersion a 3 en config.js. Las pruebas de pruebas.js
+   * comprueban que un progreso de ejemplo de cada versión se conserva.
    */
   function migrate(raw) {
     if (!isObj(raw)) return raw;
     if (typeof raw.formatVersion !== 'number') raw.formatVersion = 1;
-    // (aquí irán los pasos de migración de las fases futuras)
+    if (raw.formatVersion === 1) {
+      if (!isObj(raw.dojo)) raw.dojo = emptyDojo();
+      raw.formatVersion = 2;
+    }
     return raw;
   }
 
@@ -202,13 +265,62 @@
   var state = defaults();
   var storageWorks = true;
 
-  function load() {
+  // El almacén es localStorage. Las pruebas ponen uno de mentira con
+  // useStorage() para no tocar nunca el progreso real.
+  var customStorage = null;
+  function storage() { return customStorage || window.localStorage; }
+  function useStorage(fake) { customStorage = fake || null; }
+
+  /**
+   * Copia de seguridad: antes de convertir un progreso de otra versión del
+   * formato (o si el guardado está dañado), se guarda el texto ORIGINAL, sin
+   * tocar, con otra clave. Si algo saliera mal, se puede recuperar (ver GUIA,
+   * «Migración del progreso»). No pisa una copia que ya exista.
+   */
+  function backupKey(label) { return CONFIG.storageKey + ':respaldo-' + label; }
+  /**
+   * Devuelve true si la copia quedó guardada (o ya existía una idéntica).
+   * replace = true: la copia se reescribe (para «antes de importar»).
+   */
+  function backupOriginal(text, label, replace) {
     try {
-      var text = window.localStorage.getItem(CONFIG.storageKey);
-      state = text ? sanitize(migrate(JSON.parse(text))) : defaults();
+      var current = storage().getItem(backupKey(label));
+      if (current === text) return true;
+      if (current !== null && !replace) return true; // la copia más antigua es la valiosa: no se pisa
+      storage().setItem(backupKey(label), text);
+      return storage().getItem(backupKey(label)) === text;
+    } catch (e) { return false; }
+  }
+
+  // Si no se pudo dejar a salvo lo que había, o lo guardado viene de una
+  // versión MÁS NUEVA de la app, NO se escribe encima: la app funciona,
+  // pero no guarda hasta que se resuelva (lo avisa la pantalla «Más»).
+  var saveBlocked = null; // null | 'sin-copia' | 'version-nueva'
+
+  function load() {
+    var text = null;
+    saveBlocked = null;
+    try {
+      text = storage().getItem(CONFIG.storageKey);
+      if (!text) {
+        state = defaults();
+      } else {
+        var raw = JSON.parse(text);
+        var version = isObj(raw) && typeof raw.formatVersion === 'number' ? raw.formatVersion : 1;
+        if (version > CONFIG.dataVersion) {
+          backupOriginal(text, 'v' + version);
+          saveBlocked = 'version-nueva';
+        } else if (version !== CONFIG.dataVersion && !backupOriginal(text, 'v' + version)) {
+          saveBlocked = 'sin-copia';
+        }
+        state = sanitize(migrate(raw));
+      }
     } catch (e) {
       // Si falla (datos dañados o almacenamiento bloqueado), empezamos con
-      // valores por defecto; no borramos nada de lo guardado.
+      // valores por defecto, pero antes guardamos aparte el texto que había
+      // (con fecha, para no pisar copias anteriores). Si ni eso se puede,
+      // no se guarda nada encima.
+      if (text && !backupOriginal(text, 'danado-' + Date.now())) saveBlocked = 'sin-copia';
       storageWorks = canUseStorage();
       state = defaults();
     }
@@ -219,15 +331,20 @@
   function canUseStorage() {
     try {
       var k = CONFIG.storageKey + ':prueba';
-      window.localStorage.setItem(k, '1');
-      window.localStorage.removeItem(k);
+      storage().setItem(k, '1');
+      storage().removeItem(k);
       return true;
     } catch (e) { return false; }
   }
 
   function save() {
+    if (saveBlocked) {
+      storageWorks = false;
+      listeners.forEach(function (fn) { try { fn(state); } catch (e) { /* nada */ } });
+      return;
+    }
     try {
-      window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(state));
+      storage().setItem(CONFIG.storageKey, JSON.stringify(state));
       storageWorks = true;
     } catch (e) {
       storageWorks = false;
@@ -236,6 +353,30 @@
   }
 
   function onChange(fn) { listeners.push(fn); }
+
+  /**
+   * Otra pestaña de la app guardó el progreso. Lo tomamos para no pisarlo.
+   * Si esa pestaña es una versión VIEJA (formato anterior, sin Dōjō), se
+   * conservan las estadísticas del Dōjō de esta pestaña y se vuelve a guardar.
+   */
+  function externalChange(text) {
+    if (!text || saveBlocked) return false;
+    try {
+      var raw = JSON.parse(text);
+      var version = isObj(raw) && typeof raw.formatVersion === 'number' ? raw.formatVersion : 1;
+      if (version > CONFIG.dataVersion) { saveBlocked = 'version-nueva'; return false; }
+      var keepDojo = version < CONFIG.dataVersion ? state.dojo : null;
+      state = sanitize(migrate(raw));
+      state.formatVersion = CONFIG.dataVersion;
+      if (keepDojo) { state.dojo = keepDojo; save(); }
+      return true;
+    } catch (e) { return false; }
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', function (e) {
+      if (e.key === CONFIG.storageKey && e.newValue) externalChange(e.newValue);
+    });
+  }
 
   // ------------------------------------------------------------------
   // Operaciones de uso diario
@@ -325,7 +466,8 @@
       mastered: mastered,
       learned: learned,
       lessons: lessons,
-      stamps: Object.keys(s.stamps).length
+      stamps: Object.keys(s.stamps).length,
+      dojo: s.dojo ? s.dojo.answered : 0
     };
   }
 
@@ -370,6 +512,9 @@
   }
 
   function replaceState(newState) {
+    // Antes de reemplazar (importar), lo que había queda guardado aparte
+    var before = JSON.stringify(state);
+    if (!backupOriginal(before, 'antes-de-importar', true)) saveBlocked = 'sin-copia';
     state = sanitize(newState);
     state.formatVersion = CONFIG.dataVersion;
     save();
@@ -382,13 +527,19 @@
 
   App.progress = {
     defaults: defaults,
+    emptyDojo: emptyDojo,
     sanitize: sanitize,
     migrate: migrate,
     load: load,
+    useStorage: useStorage,
+    backupKey: backupKey,
     save: save,
     onChange: onChange,
     get state() { return state; },
     get storageWorks() { return storageWorks; },
+    get saveBlocked() { return saveBlocked; },
+    externalChange: externalChange,
+    _resetBlock: function () { saveBlocked = null; storageWorks = true; }, // solo para las pruebas
     dayEntry: dayEntry,
     recordAnswer: recordAnswer,
     recordActivity: recordActivity,

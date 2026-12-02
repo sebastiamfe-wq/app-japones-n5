@@ -322,6 +322,7 @@
       .replace(/ā/g, 'aa').replace(/ī/g, 'ii').replace(/ū/g, 'uu').replace(/ē/g, 'ee').replace(/ō/g, 'oo')
       .replace(/([aeiou])-/g, '$1$1')
       .replace(/[\s'’\-]/g, '')
+      .replace(/m(?=[pbm])/g, 'n') // Hepburn tradicional: tempura = tenpura, sampo = sanpo
       .replace(/ou/g, 'oo').replace(/ei/g, 'ee');
   }
 

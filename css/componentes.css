@@ -239,3 +239,47 @@ input[type="range"] { flex: 1; accent-color: var(--bermellon); min-height: 44px;
 table.comparacion { width: 100%; border-collapse: collapse; font-size: .92rem; margin: .5rem 0; }
 .comparacion th, .comparacion td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }
 .comparacion td { text-align: center; }
+
+/* ------------------------------------------------------------------
+ * MOTOR DE EJERCICIOS (motor-vista.js): piezas de los tipos nuevos
+ * ------------------------------------------------------------------ */
+.motor-frase { font-size: clamp(1.6rem, 7.5vw, 2.6rem); letter-spacing: .02em; line-height: 1.5; overflow-wrap: anywhere; }
+.resaltado { background: var(--bermellon-claro); color: var(--bermellon); border-bottom: 3px solid var(--bermellon); border-radius: 4px; padding: 0 .08em; }
+.hueco {
+  display: inline-block; min-width: 1.2em; border-bottom: 3px solid var(--tinta-suave);
+  background: var(--papel-3); border-radius: 4px 4px 0 0; margin: 0 .05em;
+}
+.hueco.lleno { background: var(--verde-claro); border-color: var(--verde); }
+.traduccion.centro { display: block; font-weight: 600; }
+/* Opciones con letras latinas (romaji) en vez de kana */
+.opciones.latin .opcion { font-family: var(--fuente); font-size: 1.5rem; }
+/* Opciones de los pares de oído: palabra + significado */
+.opciones.texto-jp .opcion { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding: .5rem; }
+.opcion-jp { font-size: 1.8rem; font-family: var(--fuente-jp); }
+.opcion-sub { font-family: var(--fuente); font-size: .85rem; color: var(--tinta-suave); }
+.lista-par { list-style: none; padding: 0; }
+.lista-par li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .3rem 0; }
+.lista-par .boton-audio { margin-left: auto; }
+/* Piezas que se tocan (encontrar el error, ordenar bloques) */
+.piezas { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; margin: 1rem auto; max-width: 34rem; }
+.pieza {
+  min-width: 48px; min-height: 52px; padding: .2rem .6rem;
+  font-family: var(--fuente-jp); font-size: 1.7rem;
+  border: 1.5px solid var(--linea); border-radius: 10px; background: var(--papel-2); color: var(--tinta); cursor: pointer;
+}
+.pieza:hover:not(:disabled) { border-color: var(--tinta-suave); }
+.pieza:disabled { cursor: default; color: var(--tinta); }
+.piezas .pieza:disabled:not(.es-correcta):not(.elegida):not(.es-error) { opacity: .35; }
+.pieza.es-correcta { border-color: var(--verde); background: var(--verde-claro); opacity: 1; }
+.pieza.elegida { border-color: var(--tinta-suave); background: var(--arena); opacity: 1; }
+.pieza.es-error { border-color: var(--bermellon); box-shadow: inset 0 -3px 0 var(--bermellon); opacity: 1; }
+.pieza-espacio { width: .6rem; }
+.pieza-signo { align-self: flex-end; font-size: 1.7rem; padding: 0 .1rem; }
+.ordenar-linea {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem;
+  min-height: 72px; padding: .5rem; margin: .75rem auto 0; max-width: 34rem;
+  border: 2px dashed var(--linea); border-radius: var(--radio);
+}
+.ordenar-linea.bien { border-style: solid; border-color: var(--verde); background: var(--verde-claro); }
+.ordenar-linea.repaso { border-style: solid; border-color: var(--tinta-suave); background: var(--arena); }
+.pieza.puesta { background: var(--papel); }

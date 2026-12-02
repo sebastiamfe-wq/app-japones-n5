@@ -224,3 +224,32 @@ input[type="file"].sr-only:focus-visible + label { outline: 3px solid var(--indi
 .hoja .trazo-svg.modo-gris .trazos { stroke: #d4d4d4; }
 .hoja .trazo-svg .numeros { fill: #c0392b; }
 .hoja-pie { font-size: .7rem; color: #666; margin-top: 8px; }
+
+/* ---------------- Dōjō (práctica libre) ---------------- */
+.dojo header h1 { margin-bottom: 0; }
+.dojo header .sobretitulo { margin-bottom: .75rem; }
+.tema-dojo { flex-direction: row; align-items: center; gap: .9rem; }
+.tema-jp {
+  flex: none; width: 4.2rem; text-align: center; font-size: 1.15rem; line-height: 1.2;
+  color: var(--bermellon) !important; font-weight: 700;
+}
+.tema-jp-linea { display: block; white-space: nowrap; }
+.tema-texto { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.tema-texto strong { color: var(--tinta); }
+.tema-cifra { font-size: .85rem !important; color: var(--indigo) !important; }
+.tema-dojo.cerrado { background: transparent; border-style: dashed; }
+.tema-dojo.cerrado strong { color: var(--tinta-suave); }
+.tema-dojo.cerrado .tema-jp { color: var(--tinta-suave) !important; }
+.lista-simple { padding-left: 1.2rem; }
+.lista-simple li { margin: .35rem 0; }
+.empezar-dojo .segmentos { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 22rem; }
+.ficha-dojo h3 { margin: 1.1rem 0 0; font-size: 1rem; }
+.ficha-dojo .ficha-ejemplo { font-size: 1.15rem; min-width: 6.5rem; flex: none; }
+
+/* Barritas del historial de aciertos (más alta = más aciertos ese día) */
+.barritas { list-style: none; padding: 0; margin: .75rem 0; display: flex; gap: .4rem; align-items: flex-end; overflow-x: auto; }
+.barritas li { flex: 1 1 0; min-width: 2.4rem; display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+.barrita { display: flex; align-items: flex-end; width: 100%; max-width: 2.2rem; height: 5rem; background: var(--papel-3); border-radius: 6px; overflow: hidden; }
+.barrita span { display: block; width: 100%; background: var(--indigo); border-radius: 6px 6px 0 0; }
+.barrita-cifra { font-size: .78rem; font-weight: 700; }
+.barrita-fecha { font-size: .72rem; color: var(--tinta-suave); white-space: nowrap; }

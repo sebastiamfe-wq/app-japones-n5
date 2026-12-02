@@ -94,7 +94,9 @@
     repetir: ['M4 12a8 8 0 0 1 14-5', 'M18 3v4h-4', 'M20 12a8 8 0 0 1-14 5', 'M6 21v-4h4'],
     pasos: ['M5 5v14', 'M9 12l10-7v14z'],
     ojo: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
-    cuaderno: ['M6 3h12v18H6z', 'M9 7h6', 'M9 11h6', 'M9 15h4']
+    cuaderno: ['M6 3h12v18H6z', 'M9 7h6', 'M9 11h6', 'M9 15h4'],
+    // Un torii (la puerta de los santuarios), para el Dōjō
+    dojo: ['M3 5.5c4 1.2 14 1.2 18 0', 'M5 9.5h14', 'M7 6.5V21', 'M17 6.5V21', 'M12 6.8v2.7']
   };
 
   function icon(name, size) {

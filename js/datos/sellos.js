@@ -24,6 +24,10 @@
  *     reviews   { n }         n sesiones de repaso terminadas
  *     paper     { n }         n caracteres practicados en papel
  *     plans     { n }         n planes de "Hoy te toca" completos
+ *     dojoSesiones   { n }    n entrenamientos terminados en el Dōjō
+ *     dojoEjercicios { n }    n ejercicios respondidos en el Dōjō
+ *     dojoTemas      { n }    n temas distintos entrenados en el Dōjō
+ *   group     (opcional) 'filas' o 'dojo': en qué sección de la libreta sale
  *
  * Los sellos de cada fila (あ, か, さ...) se crean solos al final del archivo.
  */
@@ -118,5 +122,18 @@
       when: { type: 'lesson', id: 'kata-' + r[0] } });
   });
 
-  App.data.stamps = stamps.concat(rowStamps);
+  // Sellos del Dōjō (práctica libre): solo suman, nunca se pierden
+  var dojoStamps = [
+    { id: 'dojo-primero', title: 'Primer entrenamiento', text: '稽古', reading: 'けいこ · entrenamiento',
+      hint: 'Termina tu primer entrenamiento en el Dōjō.', style: 'estacion', motif: 'torii', color: 'indigo', group: 'dojo',
+      when: { type: 'dojoSesiones', n: 1 } },
+    { id: 'dojo-cien', title: '100 ejercicios en el Dōjō', text: '百', reading: 'ひゃく · cien',
+      hint: 'Responde 100 ejercicios en el Dōjō, poco a poco y a tu ritmo.', style: 'hanko', group: 'dojo',
+      when: { type: 'dojoEjercicios', n: 100 } },
+    { id: 'dojo-temas', title: 'Cinco temas entrenados', text: '道場', reading: 'どうじょう · dōjō',
+      hint: 'Entrena cinco temas distintos del Dōjō.', style: 'cuadrado', group: 'dojo',
+      when: { type: 'dojoTemas', n: 5 } }
+  ];
+
+  App.data.stamps = stamps.concat(rowStamps, dojoStamps);
 })(window.App = window.App || {});

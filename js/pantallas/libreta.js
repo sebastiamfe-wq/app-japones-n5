@@ -108,8 +108,13 @@
     }
     var earned = Object.keys(s.stamps).length;
     page.appendChild(h('p', { class: 'contador-sellos' }, earned + ' de ' + App.data.stamps.length + ' sellos en tu libreta'));
-    page.appendChild(stampGrid('Sellos del camino', App.data.stamps.filter(function (x) { return x.group !== 'filas'; })));
+    page.appendChild(stampGrid('Sellos del camino', App.data.stamps.filter(function (x) { return !x.group; })));
     page.appendChild(stampGrid('Sellos de las filas', App.data.stamps.filter(function (x) { return x.group === 'filas'; })));
+    page.appendChild(stampGrid('Sellos del Dōjō', App.data.stamps.filter(function (x) { return x.group === 'dojo'; })));
+    if (s.dojo.answered) {
+      page.appendChild(h('p', { class: 'pista' }, 'En el Dōjō llevas ' + s.dojo.answered + (s.dojo.answered === 1 ? ' ejercicio' : ' ejercicios') +
+        ' y ' + s.dojo.sessions + (s.dojo.sessions === 1 ? ' entrenamiento' : ' entrenamientos') + '. ', h('a', { href: '#/dojo' }, 'Ir al Dōjō')));
+    }
     App.ui.clear(container).appendChild(page);
   }
 

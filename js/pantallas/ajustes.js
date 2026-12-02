@@ -92,7 +92,11 @@
     });
     page.appendChild(h('div', { class: 'zona-borrar' }, reset));
     page.appendChild(h('p', { class: 'version' }, window.APP_CONFIG.name + ' · versión ' + window.APP_CONFIG.version));
-    if (!App.progress.storageWorks) {
+    if (App.progress.saveBlocked === 'version-nueva') {
+      page.appendChild(h('p', { class: 'nota-suave' }, 'Tu progreso viene de una versión más nueva de la app. Para no estropearlo, esta versión no guarda cambios: cierra y vuelve a abrir la app para actualizarla.'));
+    } else if (App.progress.saveBlocked === 'sin-copia') {
+      page.appendChild(h('p', { class: 'nota-suave' }, 'El almacenamiento de este navegador está lleno y no se pudo hacer una copia de seguridad de tu progreso, así que por ahora la app no guarda cambios para no arriesgarlo. Exporta tu progreso desde «Pasar el progreso» y pide ayuda.'));
+    } else if (!App.progress.storageWorks) {
       page.appendChild(h('p', { class: 'nota-suave' }, 'Ojo: este navegador no está dejando guardar el progreso (¿modo incógnito?). Lo que hagas ahora se perderá al cerrar.'));
     }
     App.ui.clear(container).appendChild(page);
@@ -111,6 +115,7 @@
         row('Caracteres aprendidos', current.learned, incoming.learned),
         row('Lecciones terminadas', current.lessons, incoming.lessons),
         row('Sellos', current.stamps, incoming.stamps),
+        row('Ejercicios en el Dōjō', current.dojo, incoming.dojo),
         row('Horas', current.hours, incoming.hours),
         row('Último día de estudio', current.lastDay ? App.dates.pretty(current.lastDay) : '—', incoming.lastDay ? App.dates.pretty(incoming.lastDay) : '—')));
   }

@@ -10,12 +10,12 @@
   var h = function () { return App.ui.h.apply(null, arguments); };
 
   var ROUTES = {
-    hoy: 'hoy', camino: 'camino', leccion: 'leccion', practica: 'practica', libreta: 'libreta',
+    hoy: 'hoy', camino: 'camino', leccion: 'leccion', practica: 'practica', dojo: 'dojo', libreta: 'libreta',
     mas: 'mas', progreso: 'progreso', imprimir: 'imprimir', ayuda: 'ayuda', creditos: 'creditos',
     bienvenida: 'bienvenida', 'prueba-inicial': 'pruebaInicial'
   };
   // Pestaña de la barra de navegación que se marca en cada ruta
-  var TAB_OF = { hoy: 'hoy', camino: 'camino', leccion: 'camino', practica: 'practica', imprimir: 'practica',
+  var TAB_OF = { hoy: 'hoy', camino: 'camino', leccion: 'camino', practica: 'practica', imprimir: 'practica', dojo: 'dojo',
     libreta: 'libreta', mas: 'mas', progreso: 'mas', ayuda: 'mas', creditos: 'mas', 'prueba-inicial': 'mas' };
 
   function parseHash() {

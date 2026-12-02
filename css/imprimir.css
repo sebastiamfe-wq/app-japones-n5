@@ -33,7 +33,8 @@ body.imprimiendo-hoja .vista-hoja { margin: 0; overflow: visible; }
 body.imprimiendo-hoja .hoja { border: 0; padding: 0; min-width: 0; }
 .hoja-fila { break-inside: avoid; page-break-inside: avoid; } /* una fila nunca se parte entre dos páginas */
 
-/* --- Solo el bloque del cuaderno --- */
+/* --- Solo el bloque del cuaderno (lecciones y fichas del Dōjō) --- */
+body.imprimiendo-cuaderno .dojo-tema > :not(.cuaderno) { display: none !important; }
 body.imprimiendo-cuaderno .leccion > :not(.leccion-cuerpo) { display: none !important; }
 body.imprimiendo-cuaderno .leccion-cuerpo > :not(.cuaderno) { display: none !important; }
 body.imprimiendo-cuaderno .cuaderno { background: #fff; border: 1px solid #999; border-left: 4px solid #b5382a; }
