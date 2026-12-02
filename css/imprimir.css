@@ -37,6 +37,11 @@ body.imprimiendo-hoja .hoja { border: 0; padding: 0; min-width: 0; }
 body.imprimiendo-cuaderno .dojo-tema > :not(.cuaderno) { display: none !important; }
 body.imprimiendo-cuaderno .leccion > :not(.leccion-cuerpo) { display: none !important; }
 body.imprimiendo-cuaderno .leccion-cuerpo > :not(.cuaderno) { display: none !important; }
+body.imprimiendo-cuaderno .tema-vocab > :not(.cuaderno) { display: none !important; }
+body.imprimiendo-cuaderno .barra-prueba { display: none !important; }
+.tabla-cuaderno { font-size: 11pt; }
+.tabla-cuaderno tr { break-inside: avoid; page-break-inside: avoid; }
+.panel-shadow, .boton-shadow, .boton-audio { display: none !important; }
 body.imprimiendo-cuaderno .cuaderno { background: #fff; border: 1px solid #999; border-left: 4px solid #b5382a; }
 .cuaderno { background-image: none !important; }
 .cuaderno .cuaderno-lista li { border-bottom: 1px solid #ddd; }

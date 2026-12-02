@@ -15,6 +15,10 @@
  * Todo lo que se responde aquí SÍ cuenta para el repaso espaciado y para
  * dominar los caracteres (lo registra App.exercises.run), igual que contaba
  * la pestaña Practicar. (El Dōjō es lo único que no lo toca; ver js/dojo.js.)
+ *
+ * Fase 2: las lecciones de gramática se practican con el motor genérico y
+ * cuentan para su tarjeta 'gram:<lección>' (al terminar, si salió bien al
+ * menos 2 de cada 3). El repaso mezcla caracteres, palabras y gramática.
  */
 (function (App) {
   'use strict';
@@ -74,6 +78,7 @@
   }
 
   function buildExercises(lesson, mode) {
+    if (lesson.kind === 'gramatica') return mode === 'leccion' ? App.n5ex.lessonExercises(lesson, lesson.short || lesson.title) : [];
     var kana = lessonKana(lesson);
     if (mode === 'leccion') return App.lessonTools.practiceExercises(lesson);
     if (mode === 'leer' || mode === 'oir') return App.exercises.mix(kana, kana.length, [mode]);
@@ -105,6 +110,7 @@
 
   /** Modos que tienen algo que practicar en esta lección. */
   function availableModes(lesson) {
+    if (lesson.kind === 'gramatica') return lesson.practice && lesson.practice.length ? ['leccion'] : [];
     var out = [];
     if (App.lessonTools.practiceExercises(lesson).length) out.push('leccion');
     ORDER.forEach(function (mode) {
@@ -139,6 +145,18 @@
     var modes = availableModes(lesson);
     var kana = lessonKana(lesson);
     page.appendChild(h('p', { class: 'subtitulo' }, 'Elige cómo practicar. Lo que respondas aquí también cuenta para tu repaso.'));
+    if (lesson.kind === 'gramatica') {
+      page.appendChild(h('ul', { class: 'lista-modos' }, h('li', null, h('a', { href: '#/leccion/' + id + '/practicar/leccion', class: 'modo modo-principal' },
+        h('strong', null, 'Ejercicios de la lección'), h('span', null, 'Completar, ordenar bloques, encontrar el error y elegir. Con otro orden cada vez.')))));
+      var topics = (App.data.dojoTopics || []).filter(function (t) { return t.unlock && t.unlock.lesson === id; });
+      if (topics.length) {
+        page.appendChild(h('p', { class: 'pista' }, 'Para practicar sin que cuente en el repaso, también está el Dōjō: ',
+          topics.map(function (t, i) { return [i ? ' · ' : '', h('a', { href: '#/dojo/' + t.id }, t.title)]; }), '.'));
+      }
+      page.appendChild(h('p', null, h('a', { href: '#/leccion/' + id, class: 'enlace' }, 'Releer la lección')));
+      App.ui.clear(container).appendChild(page);
+      return;
+    }
     if (kana.length && lesson.kind === 'kana') {
       page.appendChild(h('div', { class: 'vista-previa', lang: 'ja', 'aria-label': 'Caracteres de esta lección' },
         kana.map(function (k) { return h('span', null, k); })));
@@ -163,8 +181,26 @@
     App.ui.clear(container).appendChild(page);
   }
 
+  // Gramática: el motor genérico; cuenta para la tarjeta 'gram:<id>'
+  function grammarSession(container, lesson, id) {
+    var back = '#/leccion/' + id + '/practicar';
+    var exercises = App.n5ex.lessonExercises(lesson, id);
+    App.progress.introduceCards(App.lessonTools.unknownWords(lesson).map(App.n5.cardId));
+    App.engine.play(container, {
+      title: 'Practicar: ' + (lesson.short || lesson.title),
+      exercises: exercises,
+      record: function (ex, ok) { App.progress.recordActivity(ok); },
+      onEnd: function (r) { App.lessonTools.grammarRecord(id, r); App.achievements.check(); },
+      onAgain: function () { grammarSession(container, lesson, id); },
+      emptyText: 'Cuando quieras, aquí estará esta práctica.',
+      exitHash: back,
+      exitText: 'Listo'
+    });
+  }
+
   function practiceSession(container, lesson, id, mode) {
     var back = '#/leccion/' + id + '/practicar';
+    if (lesson.kind === 'gramatica') { grammarSession(container, lesson, id); return; }
     var exercises = MODES[mode] ? buildExercises(lesson, mode) : [];
     if (!exercises.length) {
       App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
@@ -220,6 +256,9 @@
       .filter(function (k) { return k && App.kana.get(k); });
   }
 
+  /** Todo lo que toca hoy: caracteres, palabras y gramática (ids de tarjetas). */
+  function dueAll() { return App.n5ex.dueCards(); }
+
   /**
    * Tarjeta pequeña para arriba del Camino. Solo aparece si hay repasos y si
    * no la ocultó en Ajustes. Sin números en rojo ni «atrasados»: si hay
@@ -232,11 +271,17 @@
   function reviewCard() {
     var s = App.progress.state;
     if (!s.settings.reviewCard) return null;
-    var n = dueKana().length;
+    var due = dueAll();
+    var n = due.length;
     if (!n || batchDoneOn === App.dates.today()) return null;
-    var text = n === 1 ? 'Tienes 1 carácter listo para repasar'
-      : n <= REVIEW_BATCH ? 'Tienes ' + n + ' caracteres listos para repasar'
-        : 'Tienes caracteres listos para repasar (con una tanda de ' + REVIEW_BATCH + ' es suficiente)';
+    // «caracteres» o «palabras» si es solo eso; si hay de todo, «cosas»
+    var onlyKana = due.every(function (id) { return id.indexOf('kana:') === 0; });
+    var onlyWords = due.every(function (id) { return id.indexOf('vocab:') === 0; });
+    var one = onlyKana ? '1 carácter listo' : onlyWords ? '1 palabra lista' : '1 cosa lista';
+    var many = onlyKana ? 'caracteres listos' : onlyWords ? 'palabras listas' : 'cosas listas';
+    var text = n === 1 ? 'Tienes ' + one + ' para repasar'
+      : n <= REVIEW_BATCH ? 'Tienes ' + n + ' ' + many + ' para repasar'
+        : 'Tienes ' + many + ' para repasar (con una tanda de ' + REVIEW_BATCH + ' es suficiente)';
     return h('div', { class: 'tarjeta-repaso' },
       h('p', null, text),
       h('a', { href: '#/repaso', class: 'boton chico' }, 'Repasar'));
@@ -269,7 +314,7 @@
 
   function review(container, params) {
     if (params && params[0] === 'modulo') { modulePractice(container, params[1]); return; }
-    var due = dueKana().slice(0, REVIEW_BATCH);
+    var due = dueAll().slice(0, REVIEW_BATCH);
     if (!due.length) {
       App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
         App.ui.backLink('#/camino', 'Volver al camino'),
@@ -279,7 +324,7 @@
     }
     App.exercises.run(container, {
       title: 'Repaso',
-      exercises: App.exercises.mix(due, due.length, ['leer', 'oir', 'parecidos']),
+      exercises: App.n5ex.reviewExercises(due, App.voice.status() === 'lista'),
       exitHash: '#/camino',
       finishText: 'Volver al camino',
       onFinish: function () {
@@ -293,7 +338,7 @@
   }
 
   App.practice = { MODES: MODES, lessonKana: lessonKana, buildExercises: buildExercises, availableModes: availableModes,
-    dueKana: dueKana, reviewCard: reviewCard, REVIEW_BATCH: REVIEW_BATCH,
+    dueKana: dueKana, dueAll: dueAll, reviewCard: reviewCard, REVIEW_BATCH: REVIEW_BATCH,
     canPractice: canPractice, mixModule: mixModule, moduleExercises: moduleExercises };
   App.screens.lessonPractice = lessonPractice;
   App.screens.repaso = review;

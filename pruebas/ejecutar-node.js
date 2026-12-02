@@ -12,15 +12,19 @@ var vm = require('vm');
 
 var root = path.join(__dirname, '..');
 var files = [
-  'js/config.js', 'js/fechas.js', 'js/romaji.js', 'js/srs.js',
+  'js/config.js', 'js/dev.js', 'js/fechas.js', 'js/romaji.js', 'js/srs.js',
   'js/datos/kana-hiragana.js', 'js/datos/kana-katakana.js', 'js/datos/trazos.js',
   'js/datos/palabras.js', 'js/datos/camino.js',
   'js/datos/lecciones-escritura.js', 'js/datos/lecciones-hiragana.js',
   'js/datos/lecciones-katakana.js', 'js/datos/lecciones-pronunciacion.js',
   'js/datos/sellos.js', 'js/datos/dojo-temas.js',
-  'js/kana.js', 'js/progreso.js', 'js/avance.js', 'js/logros.js', 'js/ejercicios.js', 'js/motor.js', 'js/dojo.js',
+  'js/datos/n5-situaciones.js', 'js/datos/n5-palabras.js', 'js/datos/n5-gramatica.js',
+  'js/datos/n5-dialogos.js', 'js/datos/dojo-temas-n5.js',
+  'js/kana.js', 'js/n5.js', 'js/progreso.js', 'js/avance.js', 'js/logros.js', 'js/ejercicios.js', 'js/motor.js',
+  'js/n5-ejercicios.js', 'js/dojo.js', 'js/dialogos.js',
   'js/pantallas/leccion.js', 'js/pantallas/practicar.js',
-  'pruebas/progreso-v1-ejemplo.js', 'pruebas/progreso-v2-ejemplo.js',
+  'pruebas/progreso-v1-ejemplo.js', 'pruebas/progreso-v2-ejemplo.js', 'pruebas/progreso-v3-ejemplo.js',
+  'pruebas/jmdict-n5.js',
   'pruebas/pruebas.js'
 ];
 
@@ -52,14 +56,14 @@ var results = context.App.tests.run();
   // Y la lista de scripts de este archivo debe coincidir con index.html
   var scripts = [];
   html.replace(/<script src="([^"]+)"/g, function (_, ref) { scripts.push(ref); });
-  var notTested = scripts.filter(function (sc) { return files.indexOf(sc) === -1 && !/pantallas|ui\.js|voz|trazos-vista|sellos-svg|logros|ejercicios|motor-vista|app\.js/.test(sc); });
+  var notTested = scripts.filter(function (sc) { return files.indexOf(sc) === -1 && !/pantallas|ui\.js|voz|trazos-vista|sellos-svg|logros|ejercicios|motor-vista|n5-vista|grabar|app\.js/.test(sc); });
   results.push(notTested.length
     ? { name: 'pruebas: cargan los mismos datos que la app', ok: false, error: 'no se cargan: ' + notTested.join(', ') }
     : { name: 'pruebas: cargan los mismos datos que la app', ok: true });
 })();
 // El progreso de ejemplo existe en .json (para abrirlo o importarlo a mano)
 // y en .js (para las pruebas del navegador): los dos deben ser idénticos.
-[['v1', 'progressV1'], ['v2', 'progressV2']].forEach(function (pair) {
+[['v1', 'progressV1'], ['v2', 'progressV2'], ['v3', 'progressV3']].forEach(function (pair) {
   var json = JSON.parse(fs.readFileSync(path.join(root, 'pruebas/progreso-' + pair[0] + '-ejemplo.json'), 'utf8'));
   var same = JSON.stringify(json) === JSON.stringify(context.App.testFixtures[pair[1]]);
   results.push({ name: 'pruebas: el progreso de ejemplo ' + pair[0] + ' .json y .js coinciden', ok: same, error: 'progreso-' + pair[0] + '-ejemplo.json y .js son distintos' });

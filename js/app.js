@@ -13,10 +13,12 @@
   var ROUTES = {
     camino: 'camino', leccion: 'leccion', repaso: 'repaso', dojo: 'dojo', libreta: 'libreta',
     mas: 'mas', progreso: 'progreso', imprimir: 'imprimir', ayuda: 'ayuda', creditos: 'creditos',
-    bienvenida: 'bienvenida', 'prueba-inicial': 'pruebaInicial'
+    bienvenida: 'bienvenida', 'prueba-inicial': 'pruebaInicial',
+    vocabulario: 'vocabulario', palabras: 'palabras', dialogo: 'dialogo'
   };
   // Pestaña de la barra de navegación que se marca en cada ruta
   var TAB_OF = { camino: 'camino', leccion: 'camino', repaso: 'camino', dojo: 'dojo',
+    vocabulario: 'camino', palabras: 'camino', dialogo: 'camino',
     libreta: 'libreta', mas: 'mas', progreso: 'mas', imprimir: 'mas', ayuda: 'mas', creditos: 'mas', 'prueba-inicial': 'mas' };
 
   // Direcciones de la app 1.0–1.1 (marcadores, la app instalada con
@@ -201,8 +203,23 @@
   }
   App.install = { canInstall: canInstall, isInstalled: isInstalled, button: installButton };
 
+  // Modo de prueba (?dev=1): una barra arriba lo recuerda siempre
+  function devBar() {
+    var bar = h('div', { class: 'barra-prueba no-imprimir', role: 'note' },
+      h('strong', null, 'Modo de prueba'), ' · perfil aparte: el progreso real no se toca · todo abierto · ',
+      h('a', { href: '#/mas' }, 'opciones'));
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+
   function start() {
+    // En modo de prueba se usa OTRO perfil de guardado (ver js/dev.js)
+    if (App.dev && App.dev.on) App.progress.useProfile(App.dev.PROFILE);
     App.progress.load();
+    if (App.dev && App.dev.on) {
+      document.body.classList.add('modo-prueba');
+      devBar();
+      if (!App.progress.state.settings.onboarded) { App.progress.state.settings.onboarded = true; App.progress.save(); }
+    }
     App.screens.applyAppearance();
     App.voice.init();
     // Cuando cambia el estado de la voz, refrescamos el Camino para mostrar u ocultar el aviso

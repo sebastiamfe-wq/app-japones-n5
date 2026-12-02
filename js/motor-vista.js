@@ -34,6 +34,22 @@
 
   function explainNode(text) { return text ? h('p', { class: 'explicacion' }, text) : null; }
 
+  // ---- Fase 2: furigana y la frase correcta con audio ----
+  function fu(segs, cls) { return App.n5view.ruby(segs, cls); }
+  // Lo que se muestra en grande: con furigana si el ejercicio la trae
+  function bigEx(ex) {
+    if (ex.showFuri) return h('div', { class: 'palabra-grande motor-frase' }, fu(ex.showFuri));
+    return big(ex.show, ex.mark);
+  }
+  function optionLabel(ex, opt) {
+    return ex.optionFuri && ex.optionFuri[opt] ? { value: opt, label: fu(ex.optionFuri[opt]) } : opt;
+  }
+  // Al responder: la frase (o palabra) correcta, con furigana y audio
+  function fullLine(ex) {
+    if (!ex.full) return null;
+    return h('div', { class: 'frase-completa' }, fu(ex.full), ex.say ? App.ui.speakButton(ex.say, 'Escuchar') : null);
+  }
+
   function hint(ex) {
     if (ex.translation) return h('p', { class: 'traduccion centro' }, '«' + ex.translation + '»');
     if (ex.meaning) return h('p', { class: 'pista centro' }, 'Significa: ' + ex.meaning);
@@ -51,7 +67,9 @@
    * onAnswer(valor elegido). Marca la correcta en verde y la elegida en arena.
    */
   function choices(options, correct, onAnswer, extraClass) {
-    var grid = h('div', { class: 'opciones' + (extraClass ? ' ' + extraClass : ''), role: 'group', 'aria-label': 'Opciones' });
+    // Opciones japonesas largas (じゃありません): letra un poco más chica
+    var long = options.some(function (o) { return typeof o === 'string' ? Array.from(o).length > 4 : o.value && String(o.value).length > 4; });
+    var grid = h('div', { class: 'opciones' + (extraClass ? ' ' + extraClass : '') + (long && !extraClass ? ' largas' : ''), role: 'group', 'aria-label': 'Opciones' });
     var done = false;
     options.forEach(function (opt) {
       var value = typeof opt === 'object' ? opt.value : opt;
@@ -103,6 +121,14 @@
   // ------------------------------------------------------------------
   // Un render por tipo
   // ------------------------------------------------------------------
+  // Opciones en español: en columna; frases japonesas largas: en columna y más chicas
+  function optionsClass(ex) {
+    var first = String(ex.options[0]);
+    // Significados en español (Fase 2): letra normal y en columna; romaji: 'latin'
+    if (!App.engine.isJapanese(first) && !/[一-鿿]/.test(first)) return /\s|[áéíóúñ(]/.test(ex.options.join(' ')) ? 'espanol' : 'latin';
+    return ex.optionFuri && first.length > 6 ? 'frases' : null;
+  }
+
   var RENDER = {
     reconocer: function (area, ex, finish) {
       area.appendChild(h('p', { class: 'consigna' }, ex.prompt || '¿Cómo se lee?'));
@@ -128,12 +154,22 @@
 
     elegir: function (area, ex, finish) {
       area.appendChild(h('p', { class: 'consigna' }, ex.prompt));
-      if (ex.show) area.appendChild(big(ex.show, ex.mark));
+      if (ex.audio) {
+        // Fase 2: «de oído». Sin voz japonesa se muestra la palabra en kana.
+        if (hasVoice()) {
+          area.appendChild(h('div', { class: 'centro' }, App.ui.speakButton(ex.audio, 'Escuchar otra vez', { big: true })));
+          setTimeout(function () { App.voice.speak(ex.audio); }, 250);
+        } else {
+          area.appendChild(h('p', { class: 'pista centro' }, 'Este dispositivo no tiene voz japonesa: lee la palabra.'));
+          area.appendChild(big(ex.audioFallback || ex.audio));
+        }
+      }
+      if (ex.show) area.appendChild(bigEx(ex));
       var hn = hint(ex);
       if (hn) area.appendChild(hn);
       var speak = speakKanaButton(ex);
       if (speak) area.appendChild(speak);
-      area.appendChild(choices(ex.options, ex.answer, function (choice) {
+      area.appendChild(choices(ex.options.map(function (o) { return optionLabel(ex, o); }), ex.answer, function (choice) {
         var ok = App.engine.check.elegir(ex, choice);
         var detail = h('div', null);
         if (!ok && ex.marks && ex.marks[choice] && ex.marks[ex.answer]) {
@@ -143,8 +179,11 @@
           detail.appendChild(h('p', null, 'Era ', h('span', { lang: jpAttr(ex.answer), class: jpAttr(ex.answer) ? 'jp' : null }, ex.answer), '.'));
         }
         if (!(ok === false && ex.marks && ex.marks[choice])) detail.appendChild(explainNode(ex.explain));
+        var line = fullLine(ex);
+        if (line) detail.appendChild(line);
+        if (ok && ex.speakAfter && ex.say && hasVoice()) App.voice.speak(ex.say);
         finish(ok, detail);
-      }, App.engine.isJapanese(ex.options[0]) ? null : 'latin'));
+      }, optionsClass(ex)));
     },
 
     oido: function (area, ex, finish) {
@@ -177,15 +216,22 @@
     completar: function (area, ex, finish) {
       area.appendChild(h('p', { class: 'consigna' }, ex.prompt || 'Completa el espacio en blanco'));
       var parts = String(ex.text).split(App.engine.BLANK);
-      var gap = h('span', { class: 'hueco' }, ' ');
-      area.appendChild(h('div', { class: Array.from(ex.text).length <= 3 ? 'kana-grande' : 'palabra-grande motor-frase', lang: 'ja' }, parts[0], gap, parts[1]));
+      var gap;
+      if (ex.furi) {
+        var holder = h('div', { class: 'palabra-grande motor-frase' }, fu(ex.furi));
+        gap = holder.querySelector('.hueco');
+        area.appendChild(holder);
+      } else {
+        gap = h('span', { class: 'hueco' }, ' ');
+        area.appendChild(h('div', { class: Array.from(ex.text).length <= 3 ? 'kana-grande' : 'palabra-grande motor-frase', lang: 'ja' }, parts[0], gap, parts[1]));
+      }
       var hn = hint(ex);
       if (hn) area.appendChild(hn);
-      area.appendChild(choices(ex.options, ex.answer, function (choice) {
+      area.appendChild(choices(ex.options.map(function (o) { return optionLabel(ex, o); }), ex.answer, function (choice) {
         var ok = App.engine.check.completar(ex, choice);
         gap.textContent = ex.answer;
         gap.classList.add('lleno');
-        finish(ok, h('div', null, ok ? null : h('p', null, 'Va ', h('span', { lang: 'ja', class: 'jp' }, ex.answer), '.'), explainNode(ex.explain)));
+        finish(ok, h('div', null, ok ? null : h('p', null, 'Va ', h('span', { lang: 'ja', class: 'jp' }, ex.answer), '.'), explainNode(ex.explain), fullLine(ex)));
       }));
     },
 
@@ -200,7 +246,7 @@
         if (/^\s+$/.test(piece)) { row.appendChild(h('span', { class: 'pieza-espacio' }, ' ')); return; }
         // Los signos (。、？) se muestran, pero no se tocan: nunca son el error
         if (/^[。、？！]$/.test(piece) && i !== ex.wrong) { row.appendChild(h('span', { class: 'pieza-signo' }, piece)); return; }
-        var b = h('button', { type: 'button', class: 'pieza' }, piece);
+        var b = h('button', { type: 'button', class: 'pieza' }, ex.pieceFuri ? fu(ex.pieceFuri[i]) : piece);
         b.addEventListener('click', function () {
           if (done) return;
           done = true;
@@ -211,7 +257,8 @@
           if (wrongBtn) wrongBtn.classList.add('es-error');
           finish(ok, h('div', null,
             h('p', null, ok ? 'Bien visto. ' : 'El error estaba en ', ok ? null : h('span', { lang: 'ja', class: 'jp' }, ex.pieces[ex.wrong]), ok ? null : '. ',
-              'Corregido: ', h('span', { lang: 'ja', class: 'jp' }, App.engine.errorFixed(ex))),
+              ex.full ? 'Corregido:' : 'Corregido: ', ex.full ? null : h('span', { lang: 'ja', class: 'jp' }, App.engine.errorFixed(ex))),
+            fullLine(ex),
             explainNode(ex.explain)));
         });
         b.dataset.i = String(i);
@@ -234,8 +281,9 @@
       }
       var checkBtn = h('button', { type: 'button', class: 'boton primario', disabled: true }, 'Comprobar');
       var clearBtn = h('button', { type: 'button', class: 'boton' }, 'Borrar');
+      function label(i) { return ex.blockFuri ? fu(ex.blockFuri[i]) : ex.blocks[i]; }
       var buttons = order.map(function (i) {
-        var b = h('button', { type: 'button', class: 'pieza' }, ex.blocks[i]);
+        var b = h('button', { type: 'button', class: 'pieza' }, label(i));
         b.addEventListener('click', function () {
           if (b.disabled) return;
           b.disabled = true;
@@ -249,7 +297,7 @@
         App.ui.clear(line);
         if (!chosen.length) line.appendChild(h('span', { class: 'pista', lang: 'es' }, 'Aquí se va formando'));
         chosen.forEach(function (c, k) {
-          var chip = h('button', { type: 'button', class: 'pieza puesta', 'aria-label': 'Quitar ' + ex.blocks[c.i] }, ex.blocks[c.i]);
+          var chip = h('button', { type: 'button', class: 'pieza puesta', 'aria-label': 'Quitar ' + ex.blocks[c.i] }, label(c.i));
           chip.addEventListener('click', function () {
             if (checkBtn.dataset.done) return;
             chosen.splice(k, 1);
@@ -275,7 +323,8 @@
         var ok = App.engine.check.ordenar(ex, seq);
         line.classList.add(ok ? 'bien' : 'repaso');
         finish(ok, h('div', null,
-          ok ? null : h('p', null, 'Era ', h('span', { lang: 'ja', class: 'jp' }, ex.blocks.join(joiner)), '.'),
+          ok || ex.full ? null : h('p', null, 'Era ', h('span', { lang: 'ja', class: 'jp' }, ex.blocks.join(joiner)), '.'),
+          fullLine(ex),
           explainNode(ex.explain)));
       });
       draw();
@@ -322,6 +371,25 @@
       area.appendChild(answer);
     },
 
+    // Fase 2: ver un significado (o un precio, una hora) y escribir su lectura
+    escribir: function (area, ex, finish) {
+      area.appendChild(h('p', { class: 'consigna' }, ex.prompt));
+      if (ex.showFuri) area.appendChild(bigEx(ex));
+      else if (ex.show) area.appendChild(h('p', { class: 'grande centro' }, ex.show));
+      if (ex.hint) area.appendChild(h('p', { class: 'pista centro' }, ex.hint));
+      area.appendChild(textAnswer({ label: 'Escribe en romaji: se convierte solo', kana: true, katakana: ex.katakana,
+        placeholder: ex.katakana ? 'ko-hi- → コーヒー' : 'gakusei → がくせい' }, function (value) {
+        var result = App.engine.check.escribir(ex, value);
+        var ok = result === 'ok';
+        finish(ok, h('div', null,
+          result === 'casi' ? h('p', null, '¡Casi! Revisa las vocales largas o la っ.') : null,
+          ok ? null : h('p', null, 'Se lee ', h('span', { lang: 'ja', class: 'jp' }, ex.answer || ex.accept[0]), ' (' + App.romaji.toHepburn(ex.answer || ex.accept[0]) + ').'),
+          fullLine(ex),
+          explainNode(ex.explain)), result === 'casi' ? 'casi' : null);
+        if (ok && ex.say && hasVoice()) App.voice.speak(ex.say);
+      }));
+    },
+
     dictado: function (area, ex, finish) {
       var katakana = /[ァ-ヺ]/.test(ex.word);
       var where = katakana ? 'katakana' : 'hiragana';
@@ -358,6 +426,8 @@
    *   onEnd(r)        al terminar: r = { answered, correct }
    *   onAgain()       botón «Otra ronda» del final (opcional)
    *   exitHash, exitText  enlace para salir
+   *   onDone()        (opcional) en vez del enlace, un botón que llama a esto
+   *   emptyText       (opcional) mensaje si termina sin responder nada
    * }
    */
   function play(container, o) {
@@ -441,7 +511,7 @@
       if (bar) bar.style.width = '100%';
       stopBtn.parentNode.remove();
       // Sin nota grande: lo hecho, en palabras
-      var message = !answered ? 'Cuando quieras, aquí estará el dōjō.' :
+      var message = !answered ? (o.emptyText || 'Cuando quieras, aquí estará el dōjō.') :
         correct === answered ? '¡Todo salió a la primera! Se nota el entrenamiento.' :
           correct >= answered * 0.7 ? 'Muy buen entrenamiento.' : 'Cada entrenamiento cuenta. Lo que hoy cuesta, en unos días sale solo.';
       area.appendChild(h('div', { class: 'resultado' },
@@ -454,7 +524,11 @@
         again.addEventListener('click', o.onAgain);
         actions.appendChild(again);
       }
-      var back = h('a', { href: o.exitHash || '#/camino', class: 'boton primario' }, o.exitText || 'Volver');
+      // onDone: un botón que sigue en la misma pantalla (por ejemplo, el paso
+      // siguiente de una lección); si no, un enlace a exitHash
+      var back = o.onDone ? h('button', { type: 'button', class: 'boton primario' }, o.exitText || 'Seguir')
+        : h('a', { href: o.exitHash || '#/camino', class: 'boton primario' }, o.exitText || 'Volver');
+      if (o.onDone) back.addEventListener('click', o.onDone);
       actions.appendChild(back);
       feedback.className = 'retro';
       feedback.appendChild(actions);

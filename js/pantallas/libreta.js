@@ -78,7 +78,9 @@
       stat(sum.daysStudied, sum.daysStudied === 1 ? 'día de estudio' : 'días de estudio'),
       stat(sum.mastered, 'caracteres dominados'),
       stat(sum.hours.toLocaleString('es'), sum.hours === 1 ? 'hora de estudio' : 'horas de estudio'),
-      stat(sum.lessons, sum.lessons === 1 ? 'lección terminada' : 'lecciones terminadas')));
+      stat(sum.lessons, sum.lessons === 1 ? 'lección terminada' : 'lecciones terminadas'),
+      sum.words ? stat(sum.words, sum.words === 1 ? 'palabra aprendiendo' : 'palabras aprendiendo') : null,
+      sum.wordsMastered ? stat(sum.wordsMastered, sum.wordsMastered === 1 ? 'palabra dominada' : 'palabras dominadas') : null));
     page.appendChild(h('p', { class: 'pista' }, 'Los días se cuentan en total: descansar también es parte del camino.'));
 
     // Meta diaria (solo si está activada en Ajustes)
@@ -94,6 +96,18 @@
       }
       dailyBox.appendChild(h('a', { href: '#/mas?ver=meta-diaria', class: 'enlace' }, 'Cambiar o quitar la meta diaria'));
       page.appendChild(dailyBox);
+    }
+
+    // Palabras nuevas por día (solo si eligió una meta en Ajustes)
+    var wordGoal = s.settings.newWordsGoal;
+    if (wordGoal) {
+      var today = App.achievements.wordsToday();
+      page.appendChild(h('section', { class: 'tarjeta meta' }, h('h2', null, 'Palabras nuevas de hoy'),
+        h('p', { class: 'meta-texto' }, 'Tu ritmo: ' + wordGoal + (wordGoal === 1 ? ' palabra al día' : ' palabras al día')),
+        App.ui.progressBar(Math.min(today, wordGoal), wordGoal, 'Palabras nuevas de hoy'),
+        h('p', { class: 'pista' }, today >= wordGoal ? '¡Listo por hoy! Si te quedan ganas, cualquier palabra más es un extra.'
+          : 'Llevas ' + today + '. Las eliges tú en Vocabulario, a tu ritmo.'),
+        h('a', { href: '#/mas?ver=palabras-dia', class: 'enlace' }, 'Cambiar o quitar este ritmo')));
     }
 
     // Meta semanal
@@ -130,6 +144,7 @@
     page.appendChild(stampGrid('Sellos del camino', App.data.stamps.filter(function (x) { return !x.group; })));
     page.appendChild(stampGrid('Sellos de las filas', App.data.stamps.filter(function (x) { return x.group === 'filas'; })));
     page.appendChild(stampGrid('Sellos del Dōjō', App.data.stamps.filter(function (x) { return x.group === 'dojo'; })));
+    page.appendChild(stampGrid('Sellos de palabras y conversación', App.data.stamps.filter(function (x) { return x.group === 'fase2'; })));
     if (s.dojo.answered) {
       page.appendChild(h('p', { class: 'pista' }, 'En el Dōjō llevas ' + s.dojo.answered + (s.dojo.answered === 1 ? ' ejercicio' : ' ejercicios') +
         ' y ' + s.dojo.sessions + (s.dojo.sessions === 1 ? ' entrenamiento' : ' entrenamientos') + '. ', h('a', { href: '#/dojo' }, 'Ir al Dōjō')));

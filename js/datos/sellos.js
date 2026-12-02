@@ -28,7 +28,11 @@
  *     dojoSesiones   { n }    n entrenamientos terminados en el Dōjō
  *     dojoEjercicios { n }    n ejercicios respondidos en el Dōjō
  *     dojoTemas      { n }    n temas distintos entrenados en el Dōjō
- *   group     (opcional) 'filas' o 'dojo': en qué sección de la libreta sale
+ *     palabras          { n }  n palabras en el repaso (aprendiendo o dominadas)
+ *     palabrasDominadas { n }  n palabras dominadas
+ *     dialogos          { n }  n diálogos distintos terminados (juego de roles)
+ *     shadowing         { n }  n grabaciones de shadowing
+ *   group     (opcional) 'filas', 'dojo' o 'fase2': en qué sección de la libreta sale
  *
  * Los sellos de cada fila (あ, か, さ...) se crean solos al final del archivo.
  */
@@ -139,5 +143,39 @@
       when: { type: 'dojoTemas', n: 5 } }
   ];
 
-  App.data.stamps = stamps.concat(rowStamps, dojoStamps);
+  // Sellos de la Fase 2 (vocabulario, gramática y comunicación)
+  var phase2Stamps = [
+    { id: 'primera-palabra', title: 'Primera palabra', text: '言葉', reading: 'ことば · palabra',
+      hint: 'Elige tu primera palabra para aprender.', style: 'estacion', motif: 'libro', color: 'verde', group: 'fase2',
+      when: { type: 'palabras', n: 1 } },
+    { id: 'cincuenta-palabras', title: '50 palabras', text: '五十', reading: 'ごじゅう · cincuenta',
+      hint: 'Ten 50 palabras en tu repaso, poco a poco.', style: 'hanko', group: 'fase2',
+      when: { type: 'palabras', n: 50 } },
+    { id: 'cien-palabras', title: '100 palabras', text: '百語', reading: 'ひゃくご · cien palabras',
+      hint: 'Ten 100 palabras en tu repaso.', style: 'cuadrado', group: 'fase2',
+      when: { type: 'palabras', n: 100 } },
+    { id: 'diez-palabras-dominadas', title: 'Diez palabras dominadas', text: '覚', reading: 'おぼえる · recordar',
+      hint: 'Domina 10 palabras (acertándolas en días distintos).', style: 'estacion', motif: 'sakura', color: 'ciruela', group: 'fase2',
+      when: { type: 'palabrasDominadas', n: 10 } },
+    { id: 'primera-gramatica', title: 'Primera gramática', text: '文法', reading: 'ぶんぽう · gramática',
+      hint: 'Termina tu primera lección de gramática.', style: 'estacion', motif: 'pincel', color: 'indigo', group: 'fase2',
+      when: { type: 'lesson', id: 'gram-desu' } },
+    { id: 'gramatica-lote-1', title: 'Las bases de la gramática', text: '基本', reading: 'きほん · lo básico',
+      hint: 'Termina las seis primeras lecciones de gramática.', style: 'hanko', group: 'fase2',
+      when: { type: 'lesson', id: 'gram-jikan' } },
+    { id: 'primer-dialogo', title: 'Primer diálogo', text: '会話', reading: 'かいわ · conversación',
+      hint: 'Termina el juego de roles de un diálogo.', style: 'estacion', motif: 'tetera', color: 'rojo', group: 'fase2',
+      when: { type: 'dialogos', n: 1 } },
+    { id: 'dos-dialogos', title: 'Dos conversaciones', text: '話', reading: 'はなす · hablar',
+      hint: 'Termina dos diálogos distintos.', style: 'cuadrado', group: 'fase2',
+      when: { type: 'dialogos', n: 2 } },
+    { id: 'primer-shadowing', title: 'Primer shadowing', text: '声', reading: 'こえ · voz',
+      hint: 'Grábate repitiendo una frase (shadowing).', style: 'estacion', motif: 'ola', color: 'indigo', group: 'fase2',
+      when: { type: 'shadowing', n: 1 } },
+    { id: 'veinte-shadowing', title: 'Veinte grabaciones', text: '発声', reading: 'はっせい · dar voz',
+      hint: 'Haz 20 grabaciones de shadowing, cuando quieras.', style: 'hanko', group: 'fase2',
+      when: { type: 'shadowing', n: 20 } }
+  ];
+
+  App.data.stamps = stamps.concat(rowStamps, dojoStamps, phase2Stamps);
 })(window.App = window.App || {});

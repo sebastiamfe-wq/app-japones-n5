@@ -89,7 +89,8 @@
       h('ul', { class: 'cuaderno-lista' }, sh.rules.map(function (r) { return h('li', null, h('span', null, App.ui.rich(r))); })),
       h('h3', null, 'Ejemplos'),
       h('ul', { class: 'cuaderno-lista' }, sh.examples.map(function (e) {
-        return h('li', null, h('span', { class: 'cuaderno-kana ficha-ejemplo', lang: 'ja' }, e.jp), h('span', null, e.text));
+        // Fase 2: el ejemplo puede ser una frase en bloques (con furigana)
+        return h('li', null, e.s ? h('span', { class: 'cuaderno-kana ficha-ejemplo' }, App.n5view.jp(e.s)) : h('span', { class: 'cuaderno-kana ficha-ejemplo', lang: 'ja' }, e.jp), h('span', null, e.text));
       })),
       h('h3', null, 'Errores comunes'),
       h('ul', { class: 'cuaderno-lista' }, sh.mistakes.map(function (m) { return h('li', null, h('span', null, App.ui.rich(m))); })),
@@ -136,7 +137,11 @@
     var available = App.dojo.exercisesFor(topic).length;
     var start = h('section', { class: 'tarjeta empezar-dojo' }, h('h2', null, 'Entrenar'));
     if (!available) {
-      start.appendChild(h('p', null, 'Todavía no hay ejercicios con los caracteres que llevas aprendidos. ¡Sigue el camino y vuelve pronto!'));
+      var phase2 = (topic.use || []).some(function (u) { return u.gen === 'oraciones'; });
+      start.appendChild(h('p', null, phase2
+        ? 'Los ejercicios de este tema solo usan palabras que ya estás aprendiendo, y todavía no hay suficientes. Aprende algunas en Vocabulario (o termina la lección de gramática) y vuelve.'
+        : 'Todavía no hay ejercicios con los caracteres que llevas aprendidos. ¡Sigue el camino y vuelve pronto!'));
+      if (phase2) start.appendChild(h('a', { href: '#/vocabulario', class: 'boton' }, 'Ir a Vocabulario'));
     } else {
       var amount = App.progress.state.dojo.amount;
       var seg = h('div', { class: 'segmentos', role: 'radiogroup', 'aria-label': 'Cuántos ejercicios' });

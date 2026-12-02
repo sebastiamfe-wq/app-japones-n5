@@ -4,7 +4,8 @@
  * lección abierta tiene su botón «Practicar» (ver practicar.js).
  *
  * Arriba, solo cuando hace falta y sin insistir:
- *   - la tarjeta «Tienes N caracteres listos para repasar» (se oculta en Ajustes),
+ *   - la tarjeta «Tienes N cosas listas para repasar» (caracteres, palabras y
+ *     gramática; se oculta en Ajustes),
  *   - un aviso si el dispositivo no tiene voz japonesa,
  *   - la propuesta de esconder el romaji cuando ya domina un sistema.
  * (Estas dos últimas estaban en «Hoy te toca», que se quitó en la 1.2.0.)
@@ -15,6 +16,7 @@
   var h = function () { return App.ui.h.apply(null, arguments); };
 
   var STATUS_TEXT = {
+    libre: 'Abierto: a tu ritmo',
     dominado: 'Dominado',
     abierto: 'En camino',
     cerrado: 'Más adelante',
@@ -49,6 +51,24 @@
     });
   }
 
+  // Vocabulario (Fase 2): situaciones libres en vez de lecciones en orden
+  function situationsBlock(info) {
+    var all = App.n5.allWords();
+    var learned = all.filter(function (w) { return App.n5.status(w.id) !== 'nueva'; }).length;
+    var mastered = all.filter(function (w) { return App.n5.status(w.id) === 'dominada'; }).length;
+    info.appendChild(App.ui.progressBar(learned, all.length, 'Palabras que estás aprendiendo'));
+    info.appendChild(h('p', { class: 'pista' }, learned
+      ? learned + (learned === 1 ? ' palabra aprendiendo' : ' palabras aprendiendo') + (mastered ? ' · ' + mastered + ' dominadas' : '') + '. Sin orden fijo: tú eliges.'
+      : 'Sin orden fijo: entra a la situación que quieras y elige qué palabras aprender.'));
+    var list = h('ul', { class: 'situaciones-mini' });
+    App.n5.situations().forEach(function (s) {
+      if (s.soon) return;
+      list.appendChild(h('li', null, h('a', { href: '#/vocabulario/' + s.id }, s.title)));
+    });
+    info.appendChild(h('details', { open: true }, h('summary', null, 'Situaciones'), list,
+      h('p', null, h('a', { href: '#/vocabulario', class: 'enlace' }, 'Ver todas las situaciones'))));
+  }
+
   function render(container) {
     App.achievements.check({ silent: true });
     var page = h('div', { class: 'pantalla camino' });
@@ -74,12 +94,13 @@
 
     App.data.modules.forEach(function (m, i) {
       var status = App.path.moduleStatus(m);
+      var statusText = m.kind === 'situaciones' && status === 'abierto' ? STATUS_TEXT.libre : STATUS_TEXT[status];
       var item = h('li', { class: 'etapa estado-' + status });
       var marker = h('div', { class: 'etapa-marca', 'aria-hidden': 'true' },
         status === 'dominado' ? App.ui.icon('check', 20) : h('span', { lang: 'ja' }, String(i + 1)));
       var info = h('div', { class: 'etapa-info' },
         h('h2', null, h('span', { class: 'etapa-jp', lang: 'ja' }, m.jp), ' ', m.title),
-        h('p', { class: 'etapa-estado' }, STATUS_TEXT[status]),
+        h('p', { class: 'etapa-estado' }, statusText),
         h('p', null, m.summary));
 
       if (status === 'proximamente') {
@@ -91,7 +112,9 @@
           var cnt = App.path.masteryCount(req);
           extra = ' (llevas ' + cnt.mastered + ' de ' + cnt.total + ' caracteres dominados)';
         }
-        info.appendChild(h('p', { class: 'pista' }, 'Se abre cuando domines ' + req.title + extra + '.'));
+        info.appendChild(h('p', { class: 'pista' }, (req.mastery === 'lessons' ? 'Se abre cuando termines ' : 'Se abre cuando domines ') + req.title + extra + '.'));
+      } else if (m.kind === 'situaciones') {
+        situationsBlock(info);
       } else {
         var done = App.path.lessonsDoneCount(m);
         info.appendChild(App.ui.progressBar(done, m.lessons.length, 'Lecciones de ' + m.title));

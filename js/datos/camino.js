@@ -11,9 +11,12 @@
  *                 'lessons'          → basta con terminar todas las lecciones
  *                 { script, ratio }  → terminar las lecciones y dominar ese
  *                                      porcentaje de los kana del sistema
+ *                 'never'            → nunca queda «dominado» (Vocabulario)
+ *   kind        (opcional) 'situaciones': en vez de lecciones muestra las
+ *               situaciones del vocabulario
  *   soon        true = módulo de una fase futura ("Próximamente")
  *
- * Para la Fase 2: quita "soon: true" del módulo y añade sus lecciones.
+ * Para fases futuras: quita "soon: true" del módulo y añade sus lecciones.
  */
 (function (App) {
   'use strict';
@@ -44,11 +47,20 @@
         'pron-acento', 'pron-errores'],
       requires: 'katakana', mastery: 'lessons' },
 
+    // ----- Fase 2: se abren al terminar Pronunciación -----
+    // Vocabulario no tiene lecciones en orden: son situaciones libres
+    // (kind: 'situaciones', ver js/datos/n5-situaciones.js). Nunca queda
+    // «dominado»: se puede volver siempre.
+    { id: 'vocabulario', title: 'Vocabulario', jp: '語彙', kind: 'situaciones',
+      summary: 'Las palabras del N5 por situaciones reales. Tú eliges cuáles aprender.',
+      lessons: [], requires: 'pronunciacion', mastery: 'never' },
+    // Gramática: lecciones en orden (js/datos/n5-gramatica.js)
+    { id: 'gramatica', title: 'Gramática', jp: '文法',
+      summary: 'Las estructuras del N5, en orden, empezando por la forma cortés.',
+      lessons: ['gram-desu', 'gram-no', 'gram-mo', 'gram-kosoado', 'gram-numeros', 'gram-jikan'],
+      requires: 'pronunciacion', mastery: 'lessons' },
+
     // ----- Fases futuras: se muestran, pero todavía sin contenido -----
-    { id: 'vocabulario', title: 'Vocabulario', jp: '語彙', soon: true,
-      summary: 'Las palabras del nivel N5, con repaso espaciado.' },
-    { id: 'gramatica', title: 'Gramática', jp: '文法', soon: true,
-      summary: 'Partículas, verbos y las estructuras básicas.' },
     { id: 'kanji', title: 'Kanji', jp: '漢字', soon: true,
       summary: 'Los kanji del N5: significado, lecturas y trazos.' },
     { id: 'lectura', title: 'Lectura y escucha', jp: '読解・聴解', soon: true,

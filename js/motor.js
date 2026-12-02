@@ -37,6 +37,17 @@
  *              { prompt, show?, hint?, answer, audio?, explain? }
  *   dictado    oír una palabra y escribirla (el romaji se convierte a kana).
  *              { word, meaning, romaji?, explain? }
+ *   escribir   ver algo (un significado, un precio…) y escribir su lectura
+ *              en romaji, que se convierte a kana (Fase 2).
+ *              { prompt, show?, hint?, accept: [lecturas en kana], katakana?, explain }
+ *
+ * Campos opcionales de la Fase 2 (solo para DIBUJAR con furigana; la
+ * comprobación usa los textos de siempre). Los crea js/n5-ejercicios.js:
+ *   showFuri    pedazos [{t, r}] de show          furi   la frase de completar (con {gap})
+ *   optionFuri  { texto de la opción: pedazos }   blockFuri / pieceFuri  de ordenar / error
+ *   audio       (elegir) lo que suena al empezar  full + say  la frase correcta, al responder
+ *   words       ids de palabras que usa (solo sale si ya las conoce)
+ *   card        tarjeta del repaso a la que cuenta (en el repaso y la práctica de palabras)
  *
  * Campo opcional en todos: speakKana = kana cuyo sonido se ofrece con un
  * botón de audio (se usa la voz del sistema, ver voz.js).
@@ -50,7 +61,7 @@
   'use strict';
 
   var BLANK = '＿';
-  var TYPES = ['reconocer', 'elegir', 'oido', 'completar', 'error', 'ordenar', 'papel', 'dictado'];
+  var TYPES = ['reconocer', 'elegir', 'oido', 'completar', 'error', 'ordenar', 'papel', 'dictado', 'escribir'];
   var JP = /[ぁ-ゖァ-ヺー]/;
 
   function isJapanese(s) { return typeof s === 'string' && JP.test(s); }
@@ -117,6 +128,13 @@
     dictado: function (ex, kana) {
       if (App.romaji.normalize(kana) === App.romaji.normalize(ex.word)) return 'ok';
       return App.romaji.looseKey(kana) === App.romaji.looseKey(ex.word) ? 'casi' : 'no';
+    },
+    // Se acepta cualquiera de sus lecturas, en hiragana o katakana
+    escribir: function (ex, kana) {
+      var typed = App.romaji.normalize(kana);
+      var list = ex.accept || [];
+      if (list.some(function (a) { return App.romaji.normalize(a) === typed; })) return 'ok';
+      return list.some(function (a) { return App.romaji.looseKey(a) === App.romaji.looseKey(kana); }) ? 'casi' : 'no';
     }
   };
 
@@ -138,6 +156,7 @@
       case 'ordenar': return [ex.blocks.join('')];
       case 'papel': return [ex.answer, ex.show];
       case 'dictado': return [ex.word];
+      case 'escribir': return [];
       default: return [];
     }
   }
@@ -230,6 +249,10 @@
         break;
       case 'dictado':
         need(nonEmpty(ex.word) && nonEmpty(ex.meaning), where + ': falta la palabra o su significado');
+        break;
+      case 'escribir':
+        need(nonEmpty(ex.prompt), where + ': falta la consigna');
+        need(Array.isArray(ex.accept) && ex.accept.length && ex.accept.every(function (a) { return /^[ぁ-ゖァ-ヺー]+$/.test(a); }), where + ': accept debe tener lecturas en kana');
         break;
     }
     need(nonEmpty(ex.explain), where + ': falta la explicación');
@@ -571,6 +594,14 @@
       });
     },
 
+    // ---- Frases en bloques de la Fase 2 (gramática): content.items ----
+    // Cada ejercicio se escribe con frases en bloques (ver js/n5-ejercicios.js)
+    oraciones: function (topic, types) {
+      return ((topic.content && topic.content.items) || []).map(function (it) {
+        return App.n5ex.fromItem(it, topic.id);
+      }).filter(function (ex) { return ex && want(types, ex.type); });
+    },
+
     // ---- Dictado (teclado y cuaderno) ----
     dictado: function (topic, types) {
       var out = [];
@@ -615,8 +646,11 @@
    * Todos los ejercicios posibles de un tema.
    * @param {object} topic
    * @param {function} isTokenKnown  (kana) → ¿ya lo aprendió? Si se omite, todo vale.
+   * @param {function} isWordKnown   (id de palabra) → ¿ya la está aprendiendo?
+   *                                 Los ejercicios de la Fase 2 solo salen si ya
+   *                                 conoce todas sus palabras. Si se omite, todo vale.
    */
-  function build(topic, isTokenKnown) {
+  function build(topic, isTokenKnown, isWordKnown) {
     var known = isTokenKnown ? knownFn(isTokenKnown) : function () { return true; };
     var list = [];
     (topic.use || []).forEach(function (u) {
@@ -629,6 +663,7 @@
     var seen = {};
     return list.map(function (ex) { return finalize(ex, topic.id); }).filter(function (ex) {
       if (seen[ex.key] || !ex.needs.every(known)) return false;
+      if (isWordKnown && ex.words && !ex.words.every(isWordKnown)) return false;
       seen[ex.key] = true;
       return true;
     });
@@ -709,7 +744,14 @@
     need(Array.isArray(sh.rules) && sh.rules.length, 'la ficha no tiene reglas');
     need(Array.isArray(sh.examples) && sh.examples.length, 'la ficha no tiene ejemplos');
     need(Array.isArray(sh.mistakes) && sh.mistakes.length, 'la ficha no tiene errores comunes');
-    (sh.examples || []).forEach(function (e) { need(nonEmpty(e.jp) && nonEmpty(e.text), 'ejemplo incompleto en la ficha'); });
+    (sh.examples || []).forEach(function (e) {
+      // Fase 2: el ejemplo puede ser una frase en bloques (s) en vez de texto (jp)
+      need((nonEmpty(e.jp) || nonEmpty(e.s)) && nonEmpty(e.text), 'ejemplo incompleto en la ficha');
+      if (e.s && App.n5) App.n5.validateSentence(e.s, 'ejemplo de la ficha', { fragment: true }).forEach(function (m) { p.push(topic.id + ': ' + m); });
+    });
+    ((topic.content && topic.content.items) || []).forEach(function (it, i) {
+      if (App.n5ex) App.n5ex.validateItem(it, 'ejercicio ' + (i + 1)).forEach(function (m) { p.push(topic.id + ': ' + m); });
+    });
     (topic.use || []).forEach(function (x) {
       need(GENERATORS[x.gen], 'generador desconocido: ' + x.gen);
       (x.types || []).forEach(function (t) { need(TYPES.indexOf(t) !== -1, 'tipo desconocido: ' + t); });

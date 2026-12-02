@@ -44,9 +44,10 @@
     if (goal.type === 'lecciones') {
       value = Object.keys(s.lessons).filter(function (id) { return s.lessons[id].done && inWeek(s.lessons[id].doneAt); }).length;
     } else if (goal.type === 'aprender') {
-      value = Object.keys(s.cards).filter(function (id) { return inWeek(s.cards[id].addedAt); }).length;
+      // «caracteres»: solo las tarjetas de kana (las palabras van aparte)
+      value = Object.keys(s.cards).filter(function (id) { return id.indexOf('kana:') === 0 && inWeek(s.cards[id].addedAt); }).length;
     } else if (goal.type === 'dominar') {
-      value = Object.keys(s.cards).filter(function (id) { return inWeek(s.cards[id].masteredAt); }).length;
+      value = Object.keys(s.cards).filter(function (id) { return id.indexOf('kana:') === 0 && inWeek(s.cards[id].masteredAt); }).length;
     } else if (goal.type === 'filas') {
       value = masteredGroupsIn(from, to);
     } else if (goal.type === 'dias') {
@@ -149,6 +150,16 @@
     return true;
   }
 
+  // ------------------------------------------------------------------
+  // Palabras nuevas por día (Fase 2): una preferencia de Ajustes. Solo se ve
+  // en la Libreta. Se cuentan las palabras que entraron hoy a su repaso.
+  // ------------------------------------------------------------------
+  function wordsToday() {
+    var cards = App.progress.state.cards;
+    var today = App.dates.today();
+    return Object.keys(cards).filter(function (id) { return id.indexOf('vocab:') === 0 && cards[id].addedAt === today; }).length;
+  }
+
   function dailyGoalMessage() {
     return 'Llegaste a tu meta de hoy: ' + App.progress.state.settings.dailyMinutes + ' minutos. ¡Qué bien! Lo que sigas haciendo es un extra.';
   }
@@ -172,6 +183,11 @@
       case 'dojoSesiones': return s.dojo.sessions >= when.n;
       case 'dojoEjercicios': return s.dojo.answered >= when.n;
       case 'dojoTemas': return App.dojo ? App.dojo.practicedTopics() >= when.n : false;
+      // Fase 2
+      case 'palabras': return sum.words >= when.n;
+      case 'palabrasDominadas': return sum.wordsMastered >= when.n;
+      case 'dialogos': return sum.dialogs >= when.n;
+      case 'shadowing': return (s.counters.shadow || 0) >= when.n;
       default: return false;
     }
   }
@@ -239,6 +255,7 @@
     dailyGoalProgress: dailyGoalProgress,
     checkDailyGoal: checkDailyGoal,
     dailyGoalMessage: dailyGoalMessage,
+    wordsToday: wordsToday,
     check: check
   };
 })(window.App = window.App || {});

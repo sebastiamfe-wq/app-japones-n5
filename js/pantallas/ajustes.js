@@ -63,6 +63,23 @@
     page.appendChild(h('div', { class: 'campo' }, h('label', { for: 'meta-diaria' }, 'Mi meta diaria'), timeSelect,
       h('p', { class: 'pista' }, 'Solo se ve en la Libreta. Si un día no llegas, no pasa nada: cualquier rato cuenta.')));
 
+    // Palabras nuevas por día (0 = sin meta). Su avance solo se ve en la Libreta.
+    var WORDS = [3, 5, 10, 15, 20];
+    var wordsSelect = h('select', { id: 'palabras-dia' },
+      h('option', { value: 0, selected: st.newWordsGoal ? null : true }, 'Sin meta'));
+    WORDS.forEach(function (n) {
+      wordsSelect.appendChild(h('option', { value: n, selected: st.newWordsGoal === n ? true : null }, n + ' palabras al día'));
+    });
+    if (st.newWordsGoal && WORDS.indexOf(st.newWordsGoal) === -1) {
+      wordsSelect.appendChild(h('option', { value: st.newWordsGoal, selected: true }, st.newWordsGoal + ' palabras al día'));
+    }
+    wordsSelect.addEventListener('change', function () {
+      st.newWordsGoal = +wordsSelect.value;
+      saved(st.newWordsGoal ? 'Tu ritmo: ' + st.newWordsGoal + ' palabras nuevas al día. Su avance se ve en la Libreta.' : 'Listo: sin meta de palabras nuevas.');
+    });
+    page.appendChild(h('div', { class: 'campo' }, h('label', { for: 'palabras-dia' }, 'Palabras nuevas por día'), wordsSelect,
+      h('p', { class: 'pista' }, 'Solo se ve en la Libreta. Tú eliges las palabras en Vocabulario; un día con menos (o con ninguna) también está bien.')));
+
     // Tarjeta de repaso del Camino
     var reviewBox = h('input', { type: 'checkbox', id: 'tarjeta-repaso', checked: st.reviewCard ? true : null });
     reviewBox.addEventListener('change', function () {
@@ -70,8 +87,14 @@
       saved(st.reviewCard ? 'La tarjeta de repaso vuelve a aparecer en el Camino.' : 'Listo. Lo que practiques en cada lección sigue contando para el repaso.');
     });
     page.appendChild(h('div', { class: 'campo casilla' },
-      h('div', { class: 'radio' }, reviewBox, h('label', { for: 'tarjeta-repaso' }, 'Mostrar en el Camino cuándo hay caracteres para repasar')),
+      h('div', { class: 'radio' }, reviewBox, h('label', { for: 'tarjeta-repaso' }, 'Mostrar en el Camino cuándo hay cosas para repasar')),
       h('p', { class: 'pista' }, 'Es una tarjeta pequeña que solo aparece cuando hay repasos. El repaso ayuda mucho a no olvidar.')));
+
+    // Furigana (lectura encima de los kanji)
+    page.appendChild(radioGroup('furigana', 'Lectura encima de los kanji (furigana)',
+      [['siempre', 'Siempre'], ['no-domina', 'Solo en las palabras que todavía no domino'], ['nunca', 'Nunca']], st.furigana,
+      function (v) { st.furigana = v; saved(); }));
+    page.appendChild(h('p', { class: 'pista' }, 'Los kanji se muestran desde ya, con su lectura encima. No hace falta estudiarlos: eso llegará más adelante.'));
 
     // Romaji
     var romajiOptions = [['siempre', 'Mostrarlo siempre'], ['tocar', 'Escondido: tocar para verlo'], ['nunca', 'No mostrarlo']];
@@ -112,6 +135,7 @@
     });
     page.appendChild(h('div', { class: 'zona-borrar' }, reset));
     page.appendChild(h('p', { class: 'version' }, window.APP_CONFIG.name + ' · versión ' + window.APP_CONFIG.version));
+    if (App.dev && App.dev.on) page.appendChild(devPanel());
     if (App.progress.saveBlocked === 'version-nueva') {
       page.appendChild(h('p', { class: 'nota-suave' }, 'Tu progreso viene de una versión más nueva de la app. Para no estropearlo, esta versión no guarda cambios: cierra y vuelve a abrir la app para actualizarla.'));
     } else if (App.progress.saveBlocked === 'sin-copia') {
@@ -125,6 +149,29 @@
       timeSelect.scrollIntoView({ block: 'center' });
       timeSelect.focus({ preventScroll: true });
     }
+    if (query && query.ver === 'palabras-dia') {
+      wordsSelect.scrollIntoView({ block: 'center' });
+      wordsSelect.focus({ preventScroll: true });
+    }
+  }
+
+  // Modo de prueba (?dev=1): solo para quien mantiene la app
+  function devPanel() {
+    var known = h('input', { type: 'checkbox', id: 'dev-sabe', checked: App.dev.allKnown() ? true : null });
+    known.addEventListener('change', function () { App.dev.setAllKnown(known.checked); App.ui.toast('Listo.'); });
+    var reset = h('button', { type: 'button', class: 'boton' }, 'Borrar el perfil de prueba');
+    reset.addEventListener('click', function () {
+      App.progress.resetAll();
+      App.progress.state.settings.onboarded = true;
+      App.progress.save();
+      App.ui.toast('Perfil de prueba borrado.');
+    });
+    var exit = location.pathname + location.hash.replace(/\?.*$/, '');
+    return h('section', { class: 'tarjeta modo-prueba' },
+      h('h2', null, 'Modo de prueba'),
+      h('p', null, 'Estás usando un perfil aparte (' + App.progress.storageKey + '). El progreso real no se lee ni se toca. Todo está abierto.'),
+      h('div', { class: 'radio' }, known, h('label', { for: 'dev-sabe' }, 'Simular que ya sabe todo (para ver todos los ejercicios del Dōjō y los diálogos)')),
+      h('div', { class: 'acciones izquierda' }, reset, h('a', { href: exit, class: 'boton' }, 'Salir del modo de prueba')));
   }
 
   // ------------------------------------------------------------------
@@ -139,6 +186,10 @@
         row('Caracteres dominados', current.mastered, incoming.mastered),
         row('Caracteres aprendidos', current.learned, incoming.learned),
         row('Lecciones terminadas', current.lessons, incoming.lessons),
+        row('Palabras aprendiendo', current.words, incoming.words),
+        row('Palabras dominadas', current.wordsMastered, incoming.wordsMastered),
+        row('Diálogos hechos', current.dialogs, incoming.dialogs),
+        row('Grabaciones de shadowing', current.shadow, incoming.shadow),
         row('Sellos', current.stamps, incoming.stamps),
         row('Ejercicios en el Dōjō', current.dojo, incoming.dojo),
         row('Horas', current.hours, incoming.hours),

@@ -29,6 +29,14 @@
     } else if (lesson.kind === 'lectura') {
       steps.push({ type: 'intro' });
       steps.push({ type: 'practica' });
+    } else if (lesson.kind === 'gramatica') {
+      // Fase 2. El paso de las palabras va siempre (así los pasos no cambian
+      // de número): si ya las conoce todas, solo lo dice.
+      if (App.n5ex.lessonWords(lesson).length) steps.push({ type: 'palabras' });
+      steps.push({ type: 'explicacion' });
+      steps.push({ type: 'ejemplos' });
+      steps.push({ type: 'errores' });
+      if (lesson.practice && lesson.practice.length) steps.push({ type: 'practica' });
     }
     steps.push({ type: 'cuaderno' });
     return steps;
@@ -72,7 +80,44 @@
     return (lesson.items || []).map(App.kana.cardId);
   }
 
-  App.lessonTools = { practiceExercises: practiceExercises, lessonCardIds: lessonCardIds, confusionChars: confusionChars };
+  // ------------------------------------------------------------------
+  // Gramática (Fase 2)
+  // ------------------------------------------------------------------
+  var ROLE_TEXT = { tema: 'tema', part: 'partícula', dato: 'lo que dices', fin: 'final cortés', preg: 'pregunta' };
+
+  // La estructura de la frase, con un color por papel (sin muros de texto)
+  function patternBlock(p) {
+    return h('figure', { class: 'patron' },
+      h('div', { class: 'patron-fila', lang: 'ja' }, p.parts.map(function (part) {
+        return h('span', { class: 'patron-pieza rol-' + part[1] },
+          h('span', { class: 'patron-texto' }, part[0]),
+          h('span', { class: 'patron-etiqueta', lang: 'es' }, part[2] || ROLE_TEXT[part[1]] || ''));
+      })),
+      h('figcaption', null, '= ' + p.es));
+  }
+
+  function tableBlock(rows) {
+    return h('table', { class: 'tabla-gramatica' },
+      h('thead', null, h('tr', null, rows[0].map(function (c) { return h('th', { scope: 'col' }, c); }))),
+      h('tbody', null, rows.slice(1).map(function (r) {
+        return h('tr', null, r.map(function (c, i) { return i === 0 ? h('th', { scope: 'row' }, c) : h('td', { lang: 'ja', class: 'jp' }, c); }));
+      })));
+  }
+
+  /** Las palabras de la lección que todavía no conoce. */
+  function unknownWords(lesson) {
+    return App.n5ex.lessonWords(lesson).filter(function (id) { return !App.n5.isKnown(id); });
+  }
+
+  /** La práctica de gramática cuenta para su tarjeta 'gram:<id>' al terminar. */
+  function grammarRecord(id, r) {
+    if (r.answered < 3) return;
+    App.progress.introduceCards(['gram:' + id]);
+    App.progress.recordAnswer('gram:' + id, r.correct / r.answered >= 2 / 3);
+  }
+
+  App.lessonTools = { practiceExercises: practiceExercises, lessonCardIds: lessonCardIds, confusionChars: confusionChars,
+    unknownWords: unknownWords, grammarRecord: grammarRecord, patternBlock: patternBlock };
 
   function render(container, params) {
     var id = params[0];
@@ -97,6 +142,11 @@
     var current = Math.min(saved.step || 0, steps.length - 1);
 
     function go(index) {
+      // Al pasar las palabras de una lección de gramática, entran al repaso
+      if (steps[current] && steps[current].type === 'palabras' && index > current) {
+        App.progress.introduceCards(unknownWords(lesson).map(App.n5.cardId));
+        App.achievements.check({ silent: true });
+      }
       current = Math.max(0, Math.min(steps.length - 1, index));
       App.progress.setLessonStep(id, current);
       draw();
@@ -148,6 +198,24 @@
             })),
             h('p', null, g.explain)));
         });
+      } else if (step.type === 'palabras') {
+        drawWords(body);
+      } else if (step.type === 'explicacion') {
+        if (lesson.subtitle) body.appendChild(h('p', { class: 'subtitulo' }, lesson.subtitle));
+        body.appendChild(h('div', { class: 'texto' }, (lesson.explain || []).map(function (p) { return h('p', null, App.ui.rich(p)); })));
+        if (lesson.table) body.appendChild(tableBlock(lesson.table));
+        if (lesson.patterns) body.appendChild(h('section', { class: 'patrones' }, h('h2', null, 'La estructura'), lesson.patterns.map(patternBlock)));
+      } else if (step.type === 'ejemplos') {
+        body.appendChild(h('h2', null, 'Ejemplos'));
+        body.appendChild(h('p', { class: 'pista' }, 'Escucha cada frase. Con «Shadowing» puedes grabarte repitiéndola y comparar.'));
+        (lesson.examples || []).forEach(function (e) {
+          body.appendChild(h('div', { class: 'ejemplo-gramatica' },
+            App.n5view.sentence(e.s, { es: e.es }),
+            e.note ? h('p', { class: 'pista' }, e.note) : null));
+        });
+      } else if (step.type === 'errores') {
+        body.appendChild(h('h2', null, 'Errores típicos de quien habla español'));
+        body.appendChild(h('ul', { class: 'lista-errores' }, (lesson.mistakes || []).map(function (m) { return h('li', null, App.ui.rich(m)); })));
       } else if (step.type === 'practica') {
         drawPractice(body, nav);
       } else if (step.type === 'cuaderno') {
@@ -169,7 +237,50 @@
       container.appendChild(page);
     }
 
+    // Paso «palabras» (gramática): las que necesita la lección
+    function drawWords(body) {
+      var unknown = unknownWords(lesson);
+      var all = App.n5ex.lessonWords(lesson);
+      body.appendChild(h('h2', null, 'Antes de empezar: las palabras'));
+      if (!unknown.length) {
+        body.appendChild(h('p', null, 'Ya conoces todas las palabras de esta lección. ¡Bien!'));
+        body.appendChild(h('details', null, h('summary', null, 'Verlas de todos modos (' + all.length + ')'),
+          h('ul', { class: 'lista-palabras simple' }, all.map(function (wid) { return h('li', null, App.n5view.wordHead(App.n5.word(wid))); }))));
+        return;
+      }
+      body.appendChild(h('p', null, unknown.length === 1 ? 'En esta lección aparece una palabra nueva para ti. Escúchala con calma:'
+        : 'En esta lección aparecen ' + unknown.length + ' palabras nuevas para ti. Escúchalas con calma:'));
+      body.appendChild(h('ul', { class: 'lista-palabras simple' }, unknown.map(function (wid) { return h('li', null, App.n5view.wordHead(App.n5.word(wid))); })));
+      body.appendChild(h('p', { class: 'pista' }, 'Al seguir, entran a tu repaso para que no se te olviden. No hace falta memorizarlas ahora.'));
+    }
+
+    function drawGrammarPractice(body, nav) {
+      var exercises = App.n5ex.lessonExercises(lesson, id);
+      body.appendChild(h('h2', null, 'Práctica'));
+      body.appendChild(h('p', null, 'Unos ejercicios cortos con lo que acabas de ver (' + exercises.length + '). Sin prisa.'));
+      var start = h('button', { type: 'button', class: 'boton primario' }, 'Empezar práctica', App.ui.icon('flecha', 18));
+      var skip = h('button', { type: 'button', class: 'boton' }, 'Prefiero practicar después');
+      start.addEventListener('click', function () {
+        App.progress.introduceCards(unknownWords(lesson).map(App.n5.cardId));
+        var holder = h('div');
+        App.ui.clear(container);
+        container.appendChild(holder);
+        App.engine.play(holder, {
+          title: 'Práctica: ' + (lesson.short || lesson.title),
+          exercises: exercises,
+          record: function (ex, ok) { App.progress.recordActivity(ok); },
+          onEnd: function (r) { grammarRecord(id, r); App.achievements.check({ silent: true }); },
+          onDone: function () { go(current + 1); },
+          emptyText: 'Cuando quieras, la práctica te espera en «Practicar esta lección».',
+          exitText: 'Continuar con la lección'
+        });
+      });
+      skip.addEventListener('click', function () { go(current + 1); });
+      body.appendChild(h('div', { class: 'acciones' }, skip, start));
+    }
+
     function drawPractice(body, nav) {
+      if (lesson.kind === 'gramatica') { drawGrammarPractice(body, nav); return; }
       var exercises = practiceExercises(lesson);
       body.appendChild(h('h2', null, 'Práctica'));
       if (!exercises.length) {
@@ -201,6 +312,10 @@
 
     function finish() {
       App.progress.introduceCards(lessonCardIds(lesson));
+      if (lesson.kind === 'gramatica') {
+        // Sus palabras y la propia gramática entran al repaso
+        App.progress.introduceCards(unknownWords(lesson).map(App.n5.cardId).concat(lesson.practice && lesson.practice.length ? ['gram:' + id] : []));
+      }
       App.progress.completeLesson(id);
       App.achievements.check();
       var next = App.path.nextLesson();
@@ -214,6 +329,8 @@
         h('h1', { tabindex: '-1' }, '¡Lección terminada!'),
         h('p', { class: 'grande' }, lesson.title),
         lesson.items ? h('p', null, 'Estos caracteres entran a tu repaso. Volverán justo cuando haga falta para que se queden contigo.') : null,
+        lesson.kind === 'gramatica' ? h('p', null, 'Esta lección y sus palabras entran a tu repaso. Volverán de vez en cuando para que se queden contigo.') : null,
+        lesson.kind === 'gramatica' ? dojoHint(id) : null,
         extras.length ? h('section', { class: 'tarjeta opcionales' },
           h('h2', null, 'Si te quedan ganas (opcional)'),
           h('div', { class: 'acciones' }, extras.map(function (mode) {
@@ -228,6 +345,15 @@
     }
 
     draw();
+  }
+
+  // Si la lección abre un tema del Dōjō, se avisa (sin obligar)
+  function dojoHint(id) {
+    var t = (App.data.dojoTopics || []).filter(function (x) { return x.unlock && x.unlock.lesson === id; });
+    if (!t.length) return null;
+    return h('p', { class: 'pista' }, 'Se abrió en el Dōjō: ', t.map(function (x, i) {
+      return [i ? ' y ' : '', h('a', { href: '#/dojo/' + x.id }, x.title)];
+    }), '.');
   }
 
   App.screens.leccion = render;

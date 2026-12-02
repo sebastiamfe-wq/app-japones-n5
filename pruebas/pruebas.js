@@ -348,7 +348,8 @@
       var w = s.when;
       if (w.type === 'lesson') ok(App.data.lessons[w.id], s.id + ': lección inexistente ' + w.id);
       else if (w.type === 'module') ok(App.path.moduleById(w.id), s.id + ': módulo inexistente');
-      else ok(['days', 'hours', 'mastered', 'goals', 'reviews', 'paper', 'plans', 'dojoSesiones', 'dojoEjercicios', 'dojoTemas'].indexOf(w.type) !== -1 && w.n > 0, s.id + ': condición rara');
+      else ok(['days', 'hours', 'mastered', 'goals', 'reviews', 'paper', 'plans', 'dojoSesiones', 'dojoEjercicios', 'dojoTemas',
+        'palabras', 'palabrasDominadas', 'dialogos', 'shadowing'].indexOf(w.type) !== -1 && w.n > 0, s.id + ': condición rara');
     });
   });
 
@@ -423,20 +424,33 @@
   var V1 = App.testFixtures.progressV1;
   var V1_SECTIONS = ['createdAt', 'settings', 'cards', 'lessons', 'days', 'goals', 'stamps', 'plan', 'counters', 'placement'];
   var CURRENT = window.APP_CONFIG.dataVersion;
-  // Lo que añadió el formato 3 (app 1.2.0). Para comparar con progresos
-  // viejos, se quita de una COPIA y se compara el resto, que debe ser idéntico.
+  // Lo que añadieron los formatos 3 (app 1.2.0) y 4 (app 1.3.0). Para comparar
+  // con progresos viejos, se quita de una COPIA y se compara el resto, que
+  // debe ser idéntico. (withoutV3 quita lo del 3 y lo del 4; withoutV4, solo lo del 4.)
   var NEW_IN_3 = { settings: ['dailyGoalOn', 'reviewCard'], top: ['dailyGoalDays'] };
-  function withoutV3(state) {
+  var NEW_IN_4 = { settings: ['furigana', 'newWordsGoal'], counters: ['shadow'], top: ['dialogs'] };
+  function withoutV4(state) {
     var c = copy(state);
+    NEW_IN_4.settings.forEach(function (k) { if (c.settings) delete c.settings[k]; });
+    NEW_IN_4.counters.forEach(function (k) { if (c.counters) delete c.counters[k]; });
+    NEW_IN_4.top.forEach(function (k) { delete c[k]; });
+    return c;
+  }
+  function withoutV3(state) {
+    var c = withoutV4(state);
     NEW_IN_3.settings.forEach(function (k) { if (c.settings) delete c.settings[k]; });
     NEW_IN_3.top.forEach(function (k) { delete c[k]; });
     return c;
   }
 
-  test('migración: el formato actual es el 3', function () {
-    eq(CURRENT, 3);
+  test('migración: el formato actual es el 4', function () {
+    eq(CURRENT, 4);
     var d = App.progress.defaults();
-    eq(d.formatVersion, 3);
+    eq(d.formatVersion, 4);
+    eq(d.settings.furigana, 'siempre', 'furigana siempre');
+    eq(d.settings.newWordsGoal, 0, 'sin meta de palabras nuevas');
+    eq(d.counters.shadow, 0);
+    deepEq(d.dialogs, {});
     deepEq(d.dojo, App.progress.emptyDojo());
     eq(d.settings.dailyGoalOn, true, 'meta diaria activada');
     eq(d.settings.dailyMinutes, 90, '90 minutos por defecto');
@@ -454,7 +468,7 @@
     eq(migrated.settings.dailyMinutes, V1.data.settings.dailyMinutes, 'su tiempo diario pasa a ser su meta');
     deepEq(migrated.dailyGoalDays, [], 'su plan de ese día no estaba completo');
     // Y no aparece nada inventado
-    eq(Object.keys(migrated).sort().join(','), V1_SECTIONS.concat(['formatVersion', 'dojo', 'dailyGoalDays']).sort().join(','));
+    eq(Object.keys(migrated).sort().join(','), V1_SECTIONS.concat(['formatVersion', 'dojo', 'dailyGoalDays', 'dialogs']).sort().join(','));
   });
   test('migración: se conservan los resúmenes (dominados, días, sellos, horas)', function () {
     var before = App.progress.summary(App.progress.sanitize(copy(V1.data)));
@@ -706,9 +720,9 @@
   // =====================================================================
   // 7. Datos de los temas del Dōjō
   // =====================================================================
-  test('dōjō: los 10 temas existen, con id único', function () {
+  test('dōjō: existen los temas (al menos 10 de la Fase 1 y 5 de la Fase 2), con id único', function () {
     var ids = App.data.dojoTopics.map(function (t) { return t.id; });
-    eq(ids.length, 10);
+    ok(ids.length >= 15, 'faltan temas');
     ids.forEach(function (id, i) { eq(ids.indexOf(id), i, 'repetido ' + id); });
   });
   App.data.dojoTopics.forEach(function (topic) {
@@ -815,10 +829,10 @@
 
   test('migración 2 → 3: el progreso de ejemplo (formato 2) se conserva intacto', function () {
     var migrated = App.progress.sanitize(App.progress.migrate(copy(V2.data)));
-    eq(migrated.formatVersion, 3);
+    eq(migrated.formatVersion, CURRENT);
     var old = withoutV3(migrated);
     V2_SECTIONS.forEach(function (k) { deepEq(old[k], V2.data[k], k); });
-    eq(Object.keys(migrated).sort().join(','), V2_SECTIONS.concat(['formatVersion', 'dailyGoalDays']).sort().join(','), 'nada inventado');
+    eq(Object.keys(migrated).sort().join(','), V2_SECTIONS.concat(['formatVersion', 'dailyGoalDays', 'dialogs']).sort().join(','), 'nada inventado');
     eq(migrated.settings.dailyGoalOn, true, 'la meta diaria queda activada');
     eq(migrated.settings.dailyMinutes, V2.data.settings.dailyMinutes, 'con sus mismos minutos');
     eq(migrated.settings.reviewCard, true);
@@ -847,7 +861,7 @@
       eq(fake.getItem(App.progress.backupKey('v2')), original, 'copia del original');
       App.progress.recordActivity(true);
       var stored = JSON.parse(fake.getItem(KEY));
-      eq(stored.formatVersion, 3);
+      eq(stored.formatVersion, CURRENT);
       eq(stored.dojo.answered, 23, 'Dōjō guardado');
       deepEq(stored.dailyGoalDays, ['2026-12-02']);
       var again = App.progress.load();
@@ -872,7 +886,7 @@
     var result = App.progress.parseImport(JSON.stringify(V2));
     ok(result.ok, result.error);
     V2_SECTIONS.forEach(function (k) { deepEq(withoutV3(result.state)[k], V2.data[k], k); });
-    eq(result.state.formatVersion, 3);
+    eq(result.state.formatVersion, CURRENT);
     eq(result.summary.dojo, 23);
     eq(result.exportedAt, '2026-12-02');
   });
@@ -882,7 +896,7 @@
     withStorage(fake, function () {
       var s = App.progress.load();
       V1_SECTIONS.forEach(function (k) { deepEq(withoutV3(s)[k], V1.data[k], k); });
-      eq(s.formatVersion, 3);
+      eq(s.formatVersion, CURRENT);
       deepEq(s.dojo, App.progress.emptyDojo());
     });
   });
@@ -949,7 +963,7 @@
       var oldText = JSON.stringify(V2.data);
       ok(App.progress.externalChange(oldText));
       eq(fake.getItem(App.progress.backupKey('v2')), oldText, 'copia del texto de la otra pestaña');
-      eq(JSON.parse(fake.getItem(KEY)).formatVersion, 3, 'guardado ya convertido');
+      eq(JSON.parse(fake.getItem(KEY)).formatVersion, CURRENT, 'guardado ya convertido');
     });
     var full = fakeStorage({});
     full.setItem = function (k, v) { if (k.indexOf(':respaldo-') !== -1) throw new Error('lleno'); full.data[k] = v; };
@@ -1082,6 +1096,550 @@
       App.progress.replaceState(App.progress.defaults());
       eq(App.practice.dueKana().length, 0);
     });
+  });
+
+  // =====================================================================
+  // 10. Fase 2: el modelo de datos (palabras, frases en bloques, furigana)
+  // =====================================================================
+  var N = App.n5;
+  var X = App.n5ex;
+
+  // Todas las frases que hay en los datos, con dónde están (para revisarlas todas)
+  function allSentences() {
+    var out = [];
+    App.data.vocab.forEach(function (w) { if (w.ex) out.push({ s: w.ex[0], where: 'ejemplo de ' + w.id }); });
+    N.situations().forEach(function (s) { (s.phrases || []).forEach(function (f, i) { out.push({ s: f.s, where: s.id + ', frase útil ' + (i + 1) }); }); });
+    Object.keys(App.data.lessons).forEach(function (id) {
+      var l = App.data.lessons[id];
+      if (l.kind !== 'gramatica') return;
+      (l.examples || []).forEach(function (e, i) { out.push({ s: e.s, where: id + ', ejemplo ' + (i + 1) }); });
+    });
+    App.data.dialogs.forEach(function (d) {
+      d.lines.forEach(function (l, i) {
+        out.push({ s: l.s, where: d.id + ', línea ' + (i + 1) });
+        (l.wrong || []).forEach(function (w) { out.push({ s: w.s, where: d.id + ', opción equivocada de la línea ' + (i + 1) }); });
+      });
+    });
+    return out;
+  }
+  // Todos los ejercicios escritos en bloques (gramática y Dōjō)
+  function allItems() {
+    var out = [];
+    Object.keys(App.data.lessons).forEach(function (id) {
+      (App.data.lessons[id].practice || []).forEach(function (it, i) { out.push({ it: it, where: id + ', ejercicio ' + (i + 1) }); });
+    });
+    App.data.dojoTopics.forEach(function (t) {
+      ((t.content && t.content.items) || []).forEach(function (it, i) { out.push({ it: it, where: t.id + ', ejercicio ' + (i + 1) }); });
+    });
+    return out;
+  }
+
+  test('vocabulario: ids únicos y cada palabra bien formada (tipo, tema, furigana, ejemplo)', function () {
+    var seen = {};
+    var problems = [];
+    App.data.vocab.forEach(function (w) {
+      ok(!seen[w.id], 'id repetido: ' + w.id);
+      seen[w.id] = true;
+      problems = problems.concat(N.validateWord(w));
+    });
+    ok(!problems.length, problems.slice(0, 8).join(' | '));
+    ok(App.data.vocab.length >= 200, 'el primer lote debería tener unas 200 palabras o más');
+  });
+  test('vocabulario: situaciones y temas bien formados (y cada tema tiene palabras)', function () {
+    var ids = {};
+    var problems = [];
+    N.situations().forEach(function (s) {
+      ok(!ids[s.id], 'situación repetida ' + s.id); ids[s.id] = true;
+      problems = problems.concat(N.validateSituation(s));
+    });
+    ok(!problems.length, problems.slice(0, 8).join(' | '));
+    ok(N.situations().length >= 12, 'al menos las 12 situaciones pedidas');
+    ['presentarse', 'familia', 'numeros', 'hora'].forEach(function (id) { ok(!N.situation(id).soon && N.wordsOfSituation(id).length >= 30, id + ': debería tener contenido'); });
+  });
+  test('frases: cada bloque es una palabra de la lista, un número, un nombre o una partícula válida', function () {
+    var problems = [];
+    allSentences().forEach(function (x) {
+      problems = problems.concat(N.validateSentence(x.s, x.where));
+      N.parse(x.s).forEach(function (b) {
+        if (['word', 'num', 'name', 'gram', 'punct'].indexOf(b.kind) === -1) problems.push(x.where + ': bloque raro ' + JSON.stringify(b));
+        if (b.kind === 'word' && !N.word(b.id)) problems.push(x.where + ': palabra fuera de la lista: ' + b.id);
+      });
+      ok(N.sentence(x.s).ok, x.where + ': no se pudo leer');
+    });
+    ok(!problems.length, problems.slice(0, 8).join(' | '));
+    ok(allSentences().length > 300, 'pocas frases: ' + allSentences().length);
+  });
+  test('frases: una palabra que no existe, o una partícula fuera de la lista, se detecta', function () {
+    ok(N.validateSentence('watashi は neko です。').length > 0, 'neko no está en la lista');
+    ok(N.validateSentence('watashi わ gakusei です。').length > 0, 'わ no es una partícula de la lista');
+    ok(N.validateSentence('*佐藤 san です。').length > 0, 'nombre fuera de la lista');
+    ok(N.validateSentence('watashi は gakusei です').length > 0, 'sin punto final');
+    ok(N.validateSentence('#13:gatsu です。').length > 0, 'no hay mes 13');
+    ok(N.validateSentence('gakusei:masu です。').length > 0, 'un sustantivo no se conjuga');
+    eq(N.validateSentence('watashi は gakusei です。').length, 0);
+  });
+  test('vocabulario: comprobado con JMdict (lecturas y tipos) y con la lista N5 de referencia', function () {
+    var J = App.testFixtures.jmdict;
+    ok(J && J.words, 'falta pruebas/jmdict-n5.js: ejecuta node herramientas/jmdict-n5.js');
+    var POS = {
+      'sustantivo': /^(n|n-adv|n-t|n-pr|adj-no|num|pn|adj-na|exp)$/, 'sustantivo-suru': /^(vs|n)$/, 'pronombre': /^(pn|n)$/,
+      'verbo-1': /^v5/, 'verbo-2': /^v1$/, 'verbo-3': /^(vk|vs-i|vs-s)$/, 'adj-i': /^adj-i/, 'adj-na': /^adj-na$/,
+      'adverbio': /^(adv|adv-to|n-adv|int)$/, 'expresion': /^(exp|int)$/, 'numero': /^(num|n)$/, 'contador': /^(ctr|suf|n-suf|n)$/,
+      'sufijo': /^(suf|n-suf|ctr)$/, 'prefijo': /^pref$/, 'interrogativo': /^(pn|adv|n|int|adj-pn|n-adv)$/,
+      'demostrativo': /^(pn|adj-pn|n|adv)$/, 'conjuncion': /^(conj|int|exp)$/, 'interjeccion': /^(int|exp)$/
+    };
+    var hira = App.romaji.toHiragana;
+    App.data.vocab.forEach(function (w) {
+      var j = J.words[w.id];
+      ok(j && j.jp === w.jp && j.kana === w.kana, w.id + ': la comprobación con JMdict está vieja. Ejecuta: node herramientas/jmdict-n5.js');
+      if (w.jmdict === undefined) {
+        ok(j.found, w.id + ': no está en JMdict con esa escritura y lectura');
+        var readings = j.readings.map(hira);
+        N.readings(w).forEach(function (r) { ok(readings.indexOf(hira(r)) !== -1, w.id + ': la lectura ' + r + ' no coincide con JMdict (' + j.readings.join(', ') + ')'); });
+        ok(j.pos.some(function (p) { return POS[w.type].test(p); }), w.id + ': el tipo ' + w.type + ' no coincide con JMdict (' + j.pos.join(', ') + ')');
+      }
+      ok(j.waller || w.n5, w.id + ': no está en la lista N5 de referencia (añade n5: \'motivo\')');
+    });
+  });
+  test('furigana: la lectura va sobre el kanji y los kana quedan sin lectura', function () {
+    function f(jp, kana) { return N.segmentWord(jp, kana).map(function (x) { return x.r ? x.t + '(' + x.r + ')' : x.t; }).join(''); }
+    eq(f('お母さん', 'おかあさん'), 'お母(かあ)さん');
+    eq(f('男の子', 'おとこのこ'), '男(おとこ)の子(こ)');
+    eq(f('分かる', 'わかる'), '分(わ)かる');
+    eq(f('か月', 'かげつ'), 'か月(げつ)');
+    eq(f('よろしくお願いします', 'よろしくおねがいします'), 'よろしくお願(ねが)いします');
+    eq(f('今日', 'きょう'), '今日(きょう)');
+    eq(f('これ', 'これ'), 'これ');
+    App.data.vocab.forEach(function (w) { eq(N.segsReading(N.wordSegs(w)), w.kana, 'furigana de ' + w.id); });
+  });
+  test('conjugación: forma cortés y forma て de los tres grupos', function () {
+    function c(id, form) { return N.segsText(N.conjugate(N.word(id), form).segs) + '/' + N.segsReading(N.conjugate(N.word(id), form).segs); }
+    eq(c('sumu', 'teimasu'), '住んでいます/すんでいます');
+    eq(c('hataraku', 'teimasu'), '働いています/はたらいています');
+    eq(c('wakaru', 'masu'), '分かります/わかります');
+    eq(c('aru', 'masen'), 'ありません/ありません');
+    eq(c('iru', 'masu'), 'います/います');
+    eq(c('okiru', 'mashita'), '起きました/おきました');
+    eq(c('neru', 'masen'), '寝ません/ねません');
+    eq(c('kuru', 'mashita'), '来ました/きました');
+    eq(c('kuru', 'te'), '来て/きて');
+    eq(c('benkyou', 'teimasu'), '勉強しています/べんきょうしています');
+    var iku = { id: 'iku', jp: '行く', kana: 'いく', type: 'verbo-1' };
+    eq(N.segsText(N.conjugate(iku, 'te').segs), '行って', '行く → 行って (excepción)');
+    var nomu = { id: 'nomu', jp: '飲む', kana: 'のむ', type: 'verbo-1' };
+    eq(N.segsText(N.conjugate(nomu, 'te').segs), '飲んで');
+    ok(!N.conjugate(N.word('gakusei'), 'masu'), 'un sustantivo no se conjuga');
+  });
+  test('números: lecturas con sus cambios de sonido', function () {
+    var R = N.readNumber, C = N.readWithCounter;
+    eq(R(11), 'じゅういち'); eq(R(20), 'にじゅう'); eq(R(300), 'さんびゃく'); eq(R(600), 'ろっぴゃく'); eq(R(800), 'はっぴゃく');
+    eq(R(3000), 'さんぜん'); eq(R(8000), 'はっせん'); eq(R(10000), 'いちまん'); eq(R(1800), 'せんはっぴゃく'); eq(R(45000), 'よんまんごせん');
+    eq(C(4, 'ji'), 'よじ'); eq(C(7, 'ji'), 'しちじ'); eq(C(9, 'ji'), 'くじ'); eq(C(14, 'ji'), 'じゅうよじ'); eq(C(12, 'ji'), 'じゅうにじ');
+    eq(C(1, 'fun'), 'いっぷん'); eq(C(3, 'fun'), 'さんぷん'); eq(C(5, 'fun'), 'ごふん'); eq(C(10, 'fun'), 'じゅっぷん'); eq(C(30, 'fun'), 'さんじゅっぷん'); eq(C(45, 'fun'), 'よんじゅうごふん');
+    eq(C(4, 'en'), 'よえん'); eq(C(500, 'en'), 'ごひゃくえん'); eq(C(504, 'en'), 'ごひゃくよえん'); eq(C(2024, 'nen'), 'にせんにじゅうよねん');
+    eq(C(0, 'ji'), 'れいじ'); eq(C(130, 'fun'), 'ひゃくさんじゅっぷん'); eq(N.sentence('#2024:nen').text, '2024年', 'los años sin coma');
+    eq(C(1, 'sai'), 'いっさい'); eq(C(8, 'sai'), 'はっさい'); eq(C(10, 'sai'), 'じゅっさい'); eq(C(20, 'sai'), 'はたち'); eq(C(18, 'sai'), 'じゅうはっさい');
+    eq(C(4, 'gatsu'), 'しがつ'); eq(C(7, 'gatsu'), 'しちがつ'); eq(C(9, 'gatsu'), 'くがつ'); eq(C(11, 'gatsu'), 'じゅういちがつ');
+    eq(C(1, 'nichi'), 'ついたち'); eq(C(14, 'nichi'), 'じゅうよっか'); eq(C(20, 'nichi'), 'はつか'); eq(C(24, 'nichi'), 'にじゅうよっか'); eq(C(17, 'nichi'), 'じゅうしちにち'); eq(C(11, 'nichi'), 'じゅういちにち');
+    eq(C(1, 'nin'), 'ひとり'); eq(C(2, 'nin'), 'ふたり'); eq(C(4, 'nin'), 'よにん'); eq(C(1, 'shuukan'), 'いっしゅうかん'); eq(C(6, 'kagetsu'), 'ろっかげつ');
+    // Los días del mes que son palabras propias cuentan como esa palabra
+    deepEq(N.sentence('#1:nichi').words, ['tsuitachi']);
+    deepEq(N.sentence('#2:nin').words, ['futari']);
+    eq(N.sentence('#500:en').text, '500円');
+    eq(N.sentence('#10000:en').text, '10,000円');
+  });
+
+  // =====================================================================
+  // 11. Fase 2: ejercicios (palabras, gramática, Dōjō) y repaso
+  // =====================================================================
+  test('ejercicios de palabras: los cuatro tipos, bien formados para cada palabra', function () {
+    var problems = [];
+    App.data.vocab.forEach(function (w) {
+      X.WORD_KINDS.forEach(function (k) {
+        var ex = E.finalize(X.wordExercise(w, k), 'prueba');
+        problems = problems.concat(E.validate(ex).map(function (m) { return w.id + '/' + k + ': ' + m; }));
+        eq(ex.card, 'vocab:' + w.id);
+        if (ex.type === 'elegir') ok(ex.options.length >= 3, w.id + ': pocas opciones');
+      });
+    });
+    ok(!problems.length, problems.slice(0, 6).join(' | '));
+  });
+  test('ejercicios de palabras: escribir acepta la lectura, sus alternativas y palabras con el mismo significado', function () {
+    var ex = X.wordExercise(N.word('num-yon'), 'escribir');
+    eq(E.check.escribir(ex, 'よん'), 'ok'); eq(E.check.escribir(ex, 'し'), 'ok'); eq(E.check.escribir(ex, 'ご'), 'no');
+    var nan = X.wordExercise(N.word('nan'), 'escribir');
+    eq(E.check.escribir(nan, 'なに'), 'ok', 'なに también es «qué»');
+    var obaa = X.wordExercise(N.word('obaasan'), 'escribir');
+    eq(E.check.escribir(obaa, 'おばさん'), 'casi', 'sin la vocal larga es «casi»');
+    var zero = X.wordExercise(N.word('num-zero'), 'escribir');
+    ok(zero.katakana, 'ゼロ se escribe en katakana');
+    eq(E.check.escribir(zero, 'ゼロ'), 'ok');
+  });
+  test('ejercicios de palabras: las opciones no repiten significado (ni «quién» con «quién (con respeto)»)', function () {
+    for (var round = 0; round < 5; round++) App.data.vocab.forEach(function (w) {
+      var ex = X.wordExercise(w, 'significado');
+      var bases = ex.options.map(function (o) { return o.replace(/\s*\(.*?\)/g, '').trim().toLowerCase(); });
+      bases.forEach(function (o, i) { eq(bases.indexOf(o), i, w.id + ': dos opciones dicen casi lo mismo: ' + ex.options.join(' / ')); });
+    });
+  });
+  test('ejercicios en bloques: todos los de gramática y del Dōjō son válidos', function () {
+    var problems = [];
+    allItems().forEach(function (x) { problems = problems.concat(X.validateItem(x.it, x.where)); });
+    ok(!problems.length, problems.slice(0, 8).join(' | '));
+  });
+  test('ejercicios en bloques: completar, error, ordenar y lectura se convierten bien', function () {
+    var c = X.fromItem({ type: 'completar', s: 'watashi [は] gakusei です。', options: ['は', 'も', 'の'], es: 'x', explain: 'x' });
+    eq(c.text, '私＿学生です。'); eq(c.answer, 'は'); deepEq(c.words.sort(), ['gakusei', 'watashi']);
+    ok(E.check.completar(c, 'は') && !E.check.completar(c, 'も'));
+    var e = X.fromItem({ type: 'error', s: 'kore は watashi {の|は} saifu です。', es: 'x', explain: 'x' });
+    eq(e.pieces.join('|'), 'これ|は|私|は|財布|です|。'); eq(e.wrong, 3); eq(e.fix, 'の'); eq(e.fixedText, 'これは私の財布です。');
+    var o = X.fromItem({ type: 'ordenar', s: 'ginkou は #9:ji から #3:ji まで です。', es: 'x' });
+    eq(o.blocks.join('|'), '銀行は|9時から|3時までです');
+    ok(E.check.ordenar(o, ['銀行は', '9時から', '3時までです']) && !E.check.ordenar(o, ['9時から', '銀行は', '3時までです']));
+    var l = X.fromItem({ type: 'lectura', s: '#600:en', options: ['ろっぴゃくえん', 'ろくひゃくえん'], explain: 'x' });
+    eq(l.answer, 'ろっぴゃくえん');
+    ok(l.showFuri.every(function (seg) { return !seg.r; }), 'en «¿cómo se lee?» no se muestra la lectura');
+    // Una opción correcta que no está, o dos errores, se detectan
+    ok(X.validateItem({ type: 'completar', s: 'watashi [は] gakusei です。', options: ['も', 'の'], es: 'x', explain: 'x' }).length > 0);
+    ok(X.validateItem({ type: 'error', s: '{kore|sore} は {の|は} です。', es: 'x', explain: 'x' }).length > 0);
+    ok(X.validateItem({ type: 'lectura', s: '#600:en', options: ['ろくひゃくえん', 'ろっぴゃくねん'], explain: 'x' }).length > 0);
+  });
+  test('gramática: seis lecciones en orden, completas y con su práctica', function () {
+    var m = App.path.moduleById('gramatica');
+    eq(m.lessons.slice(0, 6).join(','), 'gram-desu,gram-no,gram-mo,gram-kosoado,gram-numeros,gram-jikan', 'las primeras seis, en orden');
+    Object.keys(App.data.lessons).forEach(function (id) { if (App.data.lessons[id].kind === 'gramatica') ok(m.lessons.indexOf(id) !== -1, id + ' no está en la lista del módulo gramatica (camino.js)'); });
+    eq(m.requires, 'pronunciacion');
+    eq(App.path.moduleById('vocabulario').requires, 'pronunciacion');
+    m.lessons.forEach(function (id) {
+      var l = App.data.lessons[id];
+      eq(l.kind, 'gramatica', id);
+      ok(l.title && l.short && l.explain.length && l.patterns.length, id + ': falta explicación o estructura');
+      ok(l.examples.length >= 5, id + ': pocos ejemplos');
+      ok(l.mistakes.length >= 3, id + ': pocos errores típicos');
+      ok(l.notebook.length >= 3, id + ': falta «Para tu cuaderno»');
+      ok(l.practice.length >= 8, id + ': poca práctica');
+      l.patterns.forEach(function (p) { p.parts.forEach(function (part) { ok(['tema', 'part', 'dato', 'fin', 'preg'].indexOf(part[1]) !== -1, id + ': papel desconocido ' + part[1]); }); });
+      ok(X.lessonWords(l).length > 0, id + ': no usa palabras');
+      var types = {};
+      l.practice.forEach(function (it) { types[it.type] = true; });
+      ok(Object.keys(types).length >= 3, id + ': poca variedad de ejercicios');
+    });
+  });
+  test('gramática: la lección presenta solo las palabras que todavía no conoce', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      var l = App.data.lessons['gram-desu'];
+      var all = X.lessonWords(l);
+      deepEq(App.lessonTools.unknownWords(l), all);
+      App.progress.introduceCards([N.cardId('watashi'), N.cardId('gakusei')]);
+      eq(App.lessonTools.unknownWords(l).length, all.length - 2);
+      ok(App.lessonTools.unknownWords(l).indexOf('watashi') === -1);
+    });
+  });
+  test('gramática: practicarla cuenta para su tarjeta del repaso (si salió bien 2 de cada 3)', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      App.lessonTools.grammarRecord('gram-no', { answered: 2, correct: 2 });
+      ok(!App.progress.state.cards['gram:gram-no'], 'con menos de 3 respuestas no cuenta');
+      App.lessonTools.grammarRecord('gram-no', { answered: 9, correct: 7 });
+      eq(App.progress.state.cards['gram:gram-no'].stage, 1, 'acertada: sube');
+      App.lessonTools.grammarRecord('gram-desu', { answered: 9, correct: 4 });
+      eq(App.progress.state.cards['gram:gram-desu'].stage, 0, 'con menos de 2/3 vuelve hoy');
+    });
+  });
+  test('dōjō (Fase 2): los temas se abren con su lección y solo usan palabras que ya conoce', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      ['part-wa', 'part-no', 'part-mo', 'part-ka', 'kara-made'].forEach(function (id) {
+        var t = App.dojo.topicById(id);
+        ok(t, 'falta el tema ' + id);
+        ok(!App.dojo.isOpen(t), id + ': debería estar cerrado');
+        ok(App.data.lessons[t.unlock.lesson].kind === 'gramatica', id + ': se abre con una lección de gramática');
+      });
+      App.progress.completeLesson('gram-desu');
+      var wa = App.dojo.topicById('part-wa');
+      ok(App.dojo.isOpen(wa));
+      eq(App.dojo.exercisesFor(wa).length, 0, 'sin palabras aprendidas no hay ejercicios');
+      // Con algunas palabras, solo salen los ejercicios que las usan todas
+      var known = ['watashi', 'gakusei', 'isha', 'sensei', 'chichi', 'haha', 'ani', 'kaishain'];
+      App.progress.introduceCards(known.map(N.cardId));
+      var list = App.dojo.exercisesFor(wa);
+      ok(list.length > 0, 'con esas palabras ya hay algo');
+      list.forEach(function (ex) { ex.words.forEach(function (w) { ok(known.indexOf(w) !== -1, ex.key + ' usa ' + w); }); });
+      // Con todas: muchos
+      App.progress.introduceCards(App.data.vocab.map(function (w) { return N.cardId(w.id); }));
+      ok(App.dojo.exercisesFor(wa).length >= 10);
+    });
+  });
+  test('diálogos: bien formados, con respuestas equivocadas explicadas', function () {
+    ok(App.data.dialogs.length >= 2, 'al menos los 2 diálogos del primer lote');
+    var dids = App.data.dialogs.map(function (d) { return d.id; });
+    dids.forEach(function (id, i) { eq(dids.indexOf(id), i, 'diálogo repetido ' + id); });
+    var problems = [];
+    App.data.dialogs.forEach(function (d) { problems = problems.concat(App.dialogs.validate(d)); });
+    ok(!problems.length, problems.slice(0, 6).join(' | '));
+  });
+  test('diálogos: se abren con su gramática y presentan las palabras que faltan', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.defaults();
+      App.data.modules.forEach(function (m) { if (m.id !== 'gramatica') (m.lessons || []).forEach(function (l) { s.lessons[l] = { done: true, doneAt: D0, step: 0 }; }); });
+      App.progress.replaceState(s);
+      var d = App.dialogs.byId('presentarse-trabajo');
+      ok(!App.dialogs.isOpen(d), 'sin la gramática, cerrado');
+      d.requires.forEach(App.progress.completeLesson);
+      ok(App.dialogs.isOpen(d), 'con su gramática, abierto');
+      eq(App.dialogs.unknownWords(d).length, App.dialogs.words(d).length);
+      App.progress.introduceCards(App.dialogs.unknownWords(d).map(N.cardId));
+      eq(App.dialogs.unknownWords(d).length, 0);
+      App.dialogs.recordDone(d.id); App.dialogs.recordDone(d.id);
+      eq(App.progress.state.dialogs[d.id].n, 2);
+      eq(App.progress.summary().dialogs, 1);
+    });
+  });
+  test('vocabulario y gramática se abren al terminar Pronunciación', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      var voc = App.path.moduleById('vocabulario');
+      var gram = App.path.moduleById('gramatica');
+      eq(App.path.moduleStatus(voc), 'cerrado'); eq(App.path.moduleStatus(gram), 'cerrado');
+      ['escritura', 'hiragana', 'katakana'].forEach(function (id) {
+        App.path.moduleById(id).lessons.forEach(App.progress.completeLesson);
+      });
+      App.kana.list().forEach(function (k) {
+        var c = App.srs.newCard(D0); c.masteredAt = D0; c.stage = 3;
+        App.progress.state.cards[App.kana.cardId(k.kana)] = c;
+      });
+      eq(App.path.moduleStatus(voc), 'cerrado', 'falta Pronunciación');
+      App.path.moduleById('pronunciacion').lessons.forEach(App.progress.completeLesson);
+      eq(App.path.moduleStatus(voc), 'abierto'); eq(App.path.moduleStatus(gram), 'abierto');
+      ok(App.path.isLessonOpen('gram-desu') && !App.path.isLessonOpen('gram-no'), 'la gramática va en orden');
+      eq(App.path.nextLesson(), 'gram-desu');
+      ok(!App.path.isModuleMastered(voc), 'el vocabulario nunca queda «dominado»');
+    });
+  });
+  test('repaso: mezcla caracteres, palabras y gramática que tocan hoy, y cada respuesta cuenta para su tarjeta', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.defaults();
+      var today = App.dates.today();
+      s.cards['kana:あ'] = App.srs.newCard(today);
+      s.cards['vocab:gakusei'] = App.srs.newCard(today);
+      s.cards['vocab:no-existe'] = App.srs.newCard(today);
+      s.cards['gram:gram-desu'] = App.srs.newCard(today);
+      s.cards['vocab:sensei'] = App.srs.review(App.srs.newCard(today), true, today); // vuelve mañana
+      App.progress.replaceState(s);
+      var due = X.dueCards();
+      deepEq(due.slice().sort(), ['gram:gram-desu', 'kana:あ', 'vocab:gakusei']);
+      var ex = X.reviewExercises(due, false);
+      eq(ex.length, 3);
+      ex.filter(function (e) { return e.type === 'motor'; }).forEach(function (e) {
+        ok(e.card === 'vocab:gakusei' || e.card === 'gram:gram-desu', 'tarjeta ' + e.card);
+        ok(!E.validate(e.ex).length, E.validate(e.ex).join(';'));
+        ok(e.ex.type !== 'elegir' || !e.ex.audio, 'sin voz no hay ejercicios de oído');
+      });
+      App.progress.recordAnswer('vocab:gakusei', true);
+      eq(App.progress.state.cards['vocab:gakusei'].stage, 1);
+      deepEq(App.practice.dueAll().slice().sort(), ['gram:gram-desu', 'kana:あ']);
+    });
+  });
+  test('resumen: los «caracteres dominados» no cuentan las palabras (van aparte)', function () {
+    var s = App.progress.defaults();
+    var m = App.srs.newCard(D0); m.masteredAt = D0;
+    s.cards['kana:あ'] = m; s.cards['vocab:gakusei'] = copy(m); s.cards['vocab:sensei'] = App.srs.newCard(D0);
+    var sum = App.progress.summary(s);
+    eq(sum.mastered, 1); eq(sum.learned, 1); eq(sum.words, 2); eq(sum.wordsMastered, 1);
+  });
+  test('sellos de la Fase 2: primera palabra, diálogo y shadowing (solo suman)', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      App.achievements.check({ silent: true });
+      ok(!App.progress.state.stamps['primera-palabra']);
+      App.progress.introduceCards(['vocab:gakusei']);
+      App.progress.state.counters.shadow = 1;
+      App.dialogs.recordDone('hora-precio');
+      App.achievements.check({ silent: true });
+      ['primera-palabra', 'primer-shadowing', 'primer-dialogo'].forEach(function (id) { ok(App.progress.state.stamps[id], 'falta el sello ' + id); });
+      ok(!App.progress.state.stamps['cincuenta-palabras']);
+    });
+  });
+  test('palabras nuevas por día: se cuentan las que entraron hoy al repaso', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      eq(App.achievements.wordsToday(), 0);
+      App.progress.introduceCards(['vocab:gakusei', 'vocab:sensei', 'kana:あ']);
+      eq(App.achievements.wordsToday(), 2, 'los caracteres no cuentan');
+    });
+  });
+
+  // =====================================================================
+  // 12. Migración 3 → 4 (app 1.3.0) — ¡no perder nada!
+  // =====================================================================
+  var V3 = App.testFixtures.progressV3;
+  var V3_SECTIONS = V2_SECTIONS.concat(['dailyGoalDays']);
+
+  test('migración 3 → 4: el progreso de ejemplo (formato 3) se conserva intacto', function () {
+    var migrated = App.progress.sanitize(App.progress.migrate(copy(V3.data)));
+    eq(migrated.formatVersion, CURRENT);
+    var old = withoutV4(migrated);
+    V3_SECTIONS.forEach(function (k) { deepEq(old[k], V3.data[k], k); });
+    eq(Object.keys(migrated).sort().join(','), V3_SECTIONS.concat(['formatVersion', 'dialogs']).sort().join(','), 'nada inventado');
+    eq(migrated.settings.furigana, 'siempre');
+    eq(migrated.settings.newWordsGoal, 0, 'sin meta de palabras: nada obligatorio');
+    eq(migrated.counters.shadow, 0);
+    deepEq(migrated.dialogs, {});
+    eq(migrated.settings.dailyGoalOn, false, 'su meta diaria desactivada sigue así');
+  });
+  test('migración 3 → 4: se conservan los resúmenes y se abre la Fase 2', function () {
+    var before = App.progress.summary(copy(V3.data));
+    var after = App.progress.summary(App.progress.sanitize(App.progress.migrate(copy(V3.data))));
+    ['daysStudied', 'lastDay', 'hours', 'minutes', 'mastered', 'learned', 'lessons', 'stamps', 'dojo'].forEach(function (k) { eq(after[k], before[k], k); });
+    withStorage(fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V3.data))));
+      eq(App.path.moduleStatus(App.path.moduleById('gramatica')), 'abierto', 'con la Fase 1 terminada se abre la gramática');
+      eq(App.path.moduleStatus(App.path.moduleById('vocabulario')), 'abierto');
+    });
+  });
+  test('migración 3 → 4: al abrir la app queda una copia del original (respaldo-v3)', function () {
+    var original = JSON.stringify(V3.data);
+    var fake = fakeStorage({});
+    fake.data[KEY] = original;
+    withStorage(fake, function () {
+      var s = App.progress.load();
+      eq(App.progress.saveBlocked, null);
+      V3_SECTIONS.forEach(function (k) { deepEq(withoutV4(s)[k], V3.data[k], k); });
+      eq(fake.getItem(App.progress.backupKey('v3')), original, 'copia del original');
+      App.progress.recordActivity(true);
+      var stored = JSON.parse(fake.getItem(KEY));
+      eq(stored.formatVersion, CURRENT);
+      eq(stored.settings.furigana, 'siempre');
+      var again = App.progress.load();
+      deepEq(withoutV4(again).cards, V3.data.cards, 'tarjetas al volver a abrir');
+      eq(fake.getItem(App.progress.backupKey('v3')), original, 'la copia no cambia');
+    });
+  });
+  test('migración 3 → 4: si no se puede hacer la copia, no se guarda encima', function () {
+    var fake = fakeStorage({});
+    var original = JSON.stringify(V3.data);
+    fake.data[KEY] = original;
+    var realSet = fake.setItem;
+    fake.setItem = function (k, v) { if (k.indexOf(':respaldo-') !== -1) throw new Error('lleno'); realSet(k, v); };
+    withStorage(fake, function () {
+      App.progress.load();
+      eq(App.progress.saveBlocked, 'sin-copia');
+      App.progress.recordActivity(true);
+      eq(fake.getItem(KEY), original);
+    });
+  });
+  test('migración: un archivo exportado con la app 1.2 (formato 3) se puede importar', function () {
+    var result = App.progress.parseImport(JSON.stringify(V3));
+    ok(result.ok, result.error);
+    V3_SECTIONS.forEach(function (k) { deepEq(withoutV4(result.state)[k], V3.data[k], k); });
+    eq(result.state.formatVersion, CURRENT);
+    eq(result.exportedAt, '2026-12-03');
+  });
+  test('importar un archivo viejo mantiene la furigana y la meta de palabras de este dispositivo', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.defaults(); s.settings.furigana = 'nunca'; s.settings.newWordsGoal = 5;
+      App.progress.replaceState(s);
+      var r = App.progress.parseImport(JSON.stringify(V3));
+      eq(r.state.settings.furigana, 'nunca'); eq(r.state.settings.newWordsGoal, 5);
+    });
+  });
+  test('migración 1 → 4 y 2 → 4 de un salto: no se pierde nada', function () {
+    var a = App.progress.sanitize(App.progress.migrate(copy(V1.data)));
+    V1_SECTIONS.forEach(function (k) { deepEq(withoutV3(a)[k], V1.data[k], 'v1.' + k); });
+    var b = App.progress.sanitize(App.progress.migrate(copy(V2.data)));
+    V2_SECTIONS.forEach(function (k) { deepEq(withoutV3(b)[k], V2.data[k], 'v2.' + k); });
+    eq(a.formatVersion, 4); eq(b.formatVersion, 4);
+  });
+  test('formato 4: exportar e importar conserva palabras, diálogos y ajustes nuevos', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.sanitize(App.progress.migrate(copy(V3.data)));
+      s.cards['vocab:gakusei'] = App.srs.review(null, true, D0);
+      s.cards['gram:gram-desu'] = App.srs.newCard(D0);
+      s.dialogs['hora-precio'] = { first: D0, n: 3 };
+      s.counters.shadow = 7; s.settings.furigana = 'no-domina'; s.settings.newWordsGoal = 10;
+      App.progress.replaceState(s);
+      var r = App.progress.parseImport(App.progress.exportText());
+      ok(r.ok, r.error);
+      deepEq(r.state, App.progress.state);
+      eq(r.summary.words, 1);
+    });
+  });
+  test('formato 4: datos raros en lo nuevo se corrigen sin romper nada', function () {
+    var s = App.progress.sanitize({ settings: { furigana: '<b>', newWordsGoal: 999 }, counters: { shadow: -4 },
+      dialogs: { '<x>': { n: 2 }, 'ok-id': { first: 'ayer', n: 'mucho' } } });
+    eq(s.settings.furigana, 'siempre'); eq(s.settings.newWordsGoal, 50); eq(s.counters.shadow, 0);
+    ok(!s.dialogs['<x>']); ok(App.dates.isValidKey(s.dialogs['ok-id'].first)); eq(s.dialogs['ok-id'].n, 1);
+    var keep = App.progress.sanitize(App.progress.migrate({ formatVersion: 3, settings: { furigana: 'nunca' } }));
+    eq(keep.settings.furigana, 'nunca', 'la migración no pisa un valor que ya existe');
+  });
+  test('otra pestaña con la versión 1.2 (formato 3) no borra lo de la Fase 2', function () {
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.sanitize(App.progress.migrate(copy(V3.data)));
+      s.settings.furigana = 'nunca'; s.settings.newWordsGoal = 5; s.counters.shadow = 4;
+      s.dialogs['hora-precio'] = { first: D0, n: 1 };
+      s.cards['vocab:gakusei'] = App.srs.newCard(D0);
+      s.cards['gram:gram-desu'] = App.srs.newCard(D0);
+      s.lessons['gram-desu'] = { done: true, doneAt: D0, step: 0 };
+      App.progress.replaceState(s);
+      // La pestaña vieja se abrió ANTES de actualizar: no conoce nada de la Fase 2
+      var oldTab = copy(V3.data);
+      oldTab.days['2026-12-04'] = { min: 3, ans: 2, ok: 2 };
+      ok(App.progress.externalChange(JSON.stringify(oldTab)));
+      var st = App.progress.state;
+      eq(st.settings.furigana, 'nunca'); eq(st.settings.newWordsGoal, 5); eq(st.counters.shadow, 4);
+      ok(st.dialogs['hora-precio'], 'diálogos'); ok(st.cards['vocab:gakusei'], 'palabras');
+      ok(st.cards['gram:gram-desu'], 'tarjeta de gramática'); ok(st.lessons['gram-desu'] && st.lessons['gram-desu'].done, 'lección de gramática terminada');
+      eq(st.days['2026-12-04'].ans, 2, 'lo nuevo de la otra pestaña también');
+    });
+  });
+
+  test('importar con el almacenamiento lleno: de verdad no cambia nada (ni en memoria)', function () {
+    var fake = fakeStorage({});
+    withStorage(fake, function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V3.data))));
+      var before = JSON.stringify(App.progress.state);
+      var realSet = fake.setItem;
+      fake.setItem = function (k, v) { if (k === KEY) throw new Error('lleno'); realSet(k, v); };
+      ok(!App.progress.replaceState(App.progress.parseImport(JSON.stringify(V1)).state), 'debe decir que no se pudo');
+      eq(JSON.stringify(App.progress.state), before, 'en memoria sigue lo de antes');
+    });
+  });
+  test('ids: todas las tarjetas, lecciones, diálogos y temas pasan la validación del guardado (máx. 40)', function () {
+    var ids = App.data.vocab.map(function (w) { return 'vocab:' + w.id; })
+      .concat(Object.keys(App.data.lessons).map(function (l) { return 'gram:' + l; }))
+      .concat(App.data.dialogs.map(function (d) { return d.id; }))
+      .concat(App.data.dojoTopics.map(function (t) { return t.id; }));
+    ids.forEach(function (id) { ok(id.length <= 40 && /^[\w\-:\u3040-\u30ff\u4e00-\u9fff]+$/.test(id), 'id que el guardado descartaría: ' + id); });
+  });
+
+  // =====================================================================
+  // 13. Modo de prueba (?dev=1): perfil aparte
+  // =====================================================================
+  test('modo de prueba: el perfil de prueba guarda en otra clave y no toca el progreso real', function () {
+    var fake = fakeStorage({});
+    var real = JSON.stringify(App.progress.sanitize(App.progress.migrate(copy(V3.data))));
+    fake.data[KEY] = real;
+    withStorage(fake, function () {
+      App.progress.useProfile('prueba');
+      try {
+        var s = App.progress.load();
+        eq(Object.keys(s.cards).length, 0, 'el perfil de prueba empieza vacío');
+        App.progress.introduceCards(['vocab:gakusei']);
+        App.progress.recordActivity(true);
+        App.progress.resetAll();
+        eq(fake.getItem(KEY), real, 'el progreso real sigue igual');
+        ok(fake.getItem(KEY + ':prueba'), 'lo de prueba va en su propia clave');
+        eq(App.progress.storageKey, KEY + ':prueba');
+      } finally {
+        App.progress.useProfile('');
+      }
+      eq(App.progress.storageKey, KEY);
+    });
+  });
+  test('modo de prueba: sin ?dev=1 está apagado (nada se desbloquea solo)', function () {
+    ok(!App.dev.on, 'en las pruebas no hay ?dev=1');
+    ok(!App.dev.unlockAll() && !App.dev.allKnown());
   });
 
   // ---------------------------------------------------------------------

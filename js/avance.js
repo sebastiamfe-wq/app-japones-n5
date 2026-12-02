@@ -39,8 +39,11 @@
     return (module.lessons || []).filter(lessonDone).length;
   }
 
+  // Modo de prueba (?dev=1): todo abierto, sin tocar el progreso real
+  function devOpen() { return !!(App.dev && App.dev.unlockAll()); }
+
   function isModuleMastered(module) {
-    if (!module || module.soon) return false;
+    if (!module || module.soon || module.mastery === 'never') return false;
     var allLessons = lessonsDoneCount(module) === module.lessons.length;
     if (module.mastery === 'lessons') return allLessons;
     var count = masteryCount(module);
@@ -49,7 +52,7 @@
 
   function isModuleOpen(module) {
     if (!module || module.soon) return false;
-    if (!module.requires) return true;
+    if (!module.requires || devOpen()) return true;
     return isModuleMastered(moduleById(module.requires));
   }
 
@@ -66,7 +69,7 @@
     var module = moduleById(lesson.module);
     if (!isModuleOpen(module)) return false;
     var index = module.lessons.indexOf(lessonId);
-    return index === 0 || lessonDone(module.lessons[index - 1]) || lessonDone(lessonId);
+    return devOpen() || index === 0 || lessonDone(module.lessons[index - 1]) || lessonDone(lessonId);
   }
 
   // La siguiente lección sin terminar que ya está abierta
@@ -87,7 +90,7 @@
     var modules = App.data.modules;
     for (var i = 0; i < modules.length; i++) {
       var m = modules[i];
-      if (m.soon || !isModuleOpen(m)) continue;
+      if (m.soon || !isModuleOpen(m) || m.kind === 'situaciones') continue;
       if (lessonsDoneCount(m) === m.lessons.length && !isModuleMastered(m)) return m;
     }
     return null;
@@ -99,6 +102,7 @@
    * se saben al terminar la lección que los explica.
    */
   function isTokenKnown(token) {
+    if (App.dev && App.dev.allKnown()) return true;
     if (App.progress.state.cards[App.kana.cardId(token)]) return true;
     var symbolLessons = Object.keys(App.data.lessons).filter(function (id) {
       var l = App.data.lessons[id];

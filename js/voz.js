@@ -69,6 +69,14 @@
       u.voice = voice;
       u.lang = voice.lang || 'ja-JP';
       u.rate = (options && options.rate) || App.progress.state.settings.voiceRate || 0.85;
+      if (options && options.pitch) u.pitch = options.pitch;
+      if (options && typeof options.onend === 'function') {
+        // Algunos navegadores no avisan el final: se llama una sola vez
+        var done = false;
+        var finish = function () { if (!done) { done = true; options.onend(); } };
+        u.onend = finish;
+        u.onerror = finish;
+      }
       synth.speak(u);
       return true;
     } catch (e) {
@@ -79,5 +87,29 @@
   // Qué decir para un kana: el campo "speak" si existe, si no el propio kana
   function textForKana(item) { return item.speak || item.kana; }
 
-  App.voice = { init: init, speak: speak, status: status, onStatus: onStatus, textForKana: textForKana };
+  /**
+   * Lee varias frases seguidas (para «Escuchar todo» en los diálogos).
+   * items: [{ text, pitch? }]. onEach(i) avisa cuál suena. Devuelve false sin voz.
+   */
+  var seqToken = 0;
+  function speakSequence(items, onEach, onDone) {
+    if (!synth || !findVoice()) return false;
+    var token = ++seqToken;
+    var i = 0;
+    (function next() {
+      if (token !== seqToken) return;
+      if (i >= items.length) { if (onDone) onDone(); return; }
+      if (onEach) onEach(i);
+      var item = items[i++];
+      speak(item.text, { pitch: item.pitch, onend: function () { setTimeout(next, 350); } });
+    })();
+    return true;
+  }
+
+  function stop() {
+    seqToken++;
+    try { if (synth) synth.cancel(); } catch (e) { /* nada */ }
+  }
+
+  App.voice = { init: init, speak: speak, speakSequence: speakSequence, stop: stop, status: status, onStatus: onStatus, textForKana: textForKana };
 })(window.App = window.App || {});

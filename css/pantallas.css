@@ -258,3 +258,78 @@ input[type="file"].sr-only:focus-visible + label { outline: 3px solid var(--indi
 .barrita-cifra { font-size: .78rem; font-weight: 700; }
 .barrita-fecha { font-size: .72rem; color: var(--tinta-suave); white-space: nowrap; }
 .opcionales .acciones { justify-content: flex-start; }
+
+/* =====================================================================
+ * Fase 2: vocabulario, gramática y diálogos
+ * ===================================================================== */
+
+/* Situaciones */
+.situacion { flex-direction: row; align-items: center; gap: .9rem; }
+.situacion-jp { flex: none; width: 4.6rem; text-align: center; font-size: 1.05rem; color: var(--bermellon) !important; }
+.situacion-jp .jp-texto { line-height: 1.8; }
+.situacion .tema-texto { flex: 1; display: flex; flex-direction: column; gap: .15rem; }
+.situacion .barra { margin: .3rem 0 0; }
+.situacion.cerrado { background: transparent; border-style: dashed; }
+.situacion.cerrado .situacion-jp { color: var(--tinta-suave) !important; }
+.situaciones-mini { display: flex; flex-wrap: wrap; gap: .4rem .9rem; padding: 0; list-style: none; margin: .5rem 0; }
+.situaciones-mini a { display: inline-flex; min-height: 44px; align-items: center; }
+.temas-vocab .modo { gap: .2rem; }
+.temas-vocab .barra { margin: .2rem 0; }
+.tema-cifra { font-size: .85rem !important; }
+
+/* Lista de palabras de un tema */
+.lista-palabras { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .5rem; }
+.palabra-item { border: 1.5px solid var(--linea); border-radius: var(--radio); background: var(--papel-2); padding: 0 .9rem; }
+.palabra-item[open] { padding-bottom: .6rem; }
+.palabra-item summary { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 56px; cursor: pointer; list-style: none; }
+.palabra-item summary::-webkit-details-marker { display: none; }
+.palabra-resumen { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; }
+.palabra-resumen-es { color: var(--tinta-suave); font-size: .95rem; }
+.lista-palabras.simple li { border-bottom: 1px dashed var(--linea); }
+
+/* Frases útiles */
+.frases-utiles { margin-top: 1.5rem; }
+.frase-util { border-top: 1px dashed var(--linea); padding: .6rem 0; }
+.frase-util .cuando { margin: .2rem 0 0; font-size: .92rem; color: var(--tinta-suave); }
+
+/* Tablas: cuaderno (vocabulario) y gramática */
+.tabla-cuaderno, .tabla-gramatica { width: 100%; border-collapse: collapse; margin: .75rem 0; }
+.tabla-cuaderno th, .tabla-cuaderno td, .tabla-gramatica th, .tabla-gramatica td { padding: .45rem .4rem; border-bottom: 1px solid var(--linea); text-align: left; vertical-align: top; }
+.tabla-cuaderno td.jp { font-size: 1.2rem; }
+.tabla-gramatica { font-size: .92rem; }
+.tabla-gramatica td { font-size: 1.25rem; text-align: center; }
+.tabla-gramatica thead th { text-align: center; color: var(--tinta-suave); font-weight: 600; }
+
+/* Estructura de la frase con colores: un color por papel */
+.patrones { margin-top: 1.25rem; }
+.patron { margin: .9rem 0; }
+.patron-fila { display: flex; flex-wrap: wrap; gap: .35rem; }
+.patron-pieza { display: inline-flex; flex-direction: column; align-items: center; border-radius: 10px; padding: .35rem .6rem .3rem; border: 2px solid; min-width: 2.6rem; }
+.patron-texto { font-family: var(--fuente-jp); font-size: 1.35rem; line-height: 1.3; }
+.patron-etiqueta { font-size: .7rem; color: var(--tinta-suave); white-space: nowrap; }
+.patron figcaption, .patron > figcaption { margin-top: .3rem; font-weight: 600; }
+.rol-tema { border-color: var(--indigo); }
+.rol-tema .patron-texto { color: var(--indigo); }
+.rol-part { border-color: var(--bermellon); background: var(--bermellon-claro); }
+.rol-part .patron-texto { color: var(--bermellon); }
+.rol-dato { border-color: var(--verde); }
+.rol-dato .patron-texto { color: var(--verde); }
+.rol-fin { border-color: var(--ciruela); }
+.rol-fin .patron-texto { color: var(--ciruela); }
+.rol-preg { border-color: var(--ciruela); border-style: dashed; }
+.rol-preg .patron-texto { color: var(--ciruela); }
+.lista-errores { padding-left: 1.2rem; }
+.lista-errores li { margin: .5rem 0; line-height: 1.55; }
+.ejemplo-gramatica { border-top: 1px dashed var(--linea); padding: .4rem 0; }
+
+/* Diálogos: como un chat. La otra persona a la izquierda; ella, a la derecha */
+.dialogo-lineas { list-style: none; padding: 0; display: grid; gap: .6rem; margin: 1rem 0; }
+.linea { max-width: 92%; padding: .4rem .8rem; border-radius: 16px; background: var(--papel-2); border: 1.5px solid var(--linea); }
+.linea-a { justify-self: start; border-bottom-left-radius: 4px; }
+.linea-b { justify-self: end; border-bottom-right-radius: 4px; border-color: var(--indigo); }
+.linea.sonando { box-shadow: 0 0 0 3px var(--indigo); }
+.linea .frase-n5 { margin: .2rem 0; }
+.dialogo-turno { margin-top: 1rem; }
+.porque { margin-top: .75rem; padding: .6rem .8rem; background: var(--arena); border-radius: var(--radio); }
+.palabras-antes .palabra-cabeza { padding: .2rem 0; }
+.modo-prueba { border-color: var(--indigo); }

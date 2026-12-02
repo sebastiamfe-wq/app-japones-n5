@@ -35,18 +35,21 @@
         romajiTipSeen: { hiragana: false, katakana: false },
         fontSize: 'normal',   // normal | grande | muy-grande
         theme: 'auto',        // auto | claro | oscuro
-        voiceRate: 0.85
+        voiceRate: 0.85,
+        furigana: 'siempre',  // siempre | no-domina | nunca (desde el formato 4)
+        newWordsGoal: 0       // palabras nuevas por día; 0 = sin meta (formato 4)
       },
-      cards: {},     // tarjetas del repaso espaciado: { 'kana:あ': {...} }
+      cards: {},     // tarjetas del repaso espaciado: { 'kana:あ': {...}, 'vocab:gakusei': {...}, 'gram:gram-desu': {...} }
       lessons: {},   // { 'hira-a': { done, doneAt, step } }
       days: {},      // { '2026-12-01': { min, ans, ok } }
       goals: { current: null, completed: 0, history: [] },
       stamps: {},    // { 'primer-paso': '2026-12-01' }
       plan: null,    // plan de "Hoy te toca" (app 1.0–1.1). Ya no se usa; se conserva tal cual
-      counters: { reviews: 0, paper: 0, plans: 0 }, // plans = días con la meta diaria cumplida
+      counters: { reviews: 0, paper: 0, plans: 0, shadow: 0 }, // plans = días con la meta diaria cumplida; shadow = grabaciones (formato 4)
       dailyGoalDays: [], // días en que cumplió la meta diaria (desde el formato 3)
       placement: { done: false, date: null },
-      dojo: emptyDojo() // estadísticas del Dōjō (desde el formato 2)
+      dojo: emptyDojo(), // estadísticas del Dōjō (desde el formato 2)
+      dialogs: {}       // diálogos hechos: { 'presentarse-trabajo': { first, n } } (formato 4)
     };
   }
 
@@ -130,6 +133,8 @@
     base.settings.fontSize = oneOf(s.fontSize, ['normal', 'grande', 'muy-grande'], 'normal');
     base.settings.theme = oneOf(s.theme, ['auto', 'claro', 'oscuro'], 'auto');
     base.settings.voiceRate = num(s.voiceRate, 0.5, 1.2, 0.85);
+    base.settings.furigana = oneOf(s.furigana, ['siempre', 'no-domina', 'nunca'], 'siempre');
+    base.settings.newWordsGoal = Math.round(num(s.newWordsGoal, 0, 50, 0));
 
     if (isObj(raw.cards)) {
       Object.keys(raw.cards).slice(0, 5000).forEach(function (id) {
@@ -191,7 +196,7 @@
     }
 
     if (isObj(raw.counters)) {
-      ['reviews', 'paper', 'plans'].forEach(function (k) {
+      ['reviews', 'paper', 'plans', 'shadow'].forEach(function (k) {
         base.counters[k] = Math.round(num(raw.counters[k], 0, 1e6, 0));
       });
     }
@@ -202,6 +207,14 @@
     }
 
     base.dojo = sanitizeDojo(raw.dojo);
+
+    if (isObj(raw.dialogs)) {
+      Object.keys(raw.dialogs).slice(0, 500).forEach(function (id) {
+        var d = raw.dialogs[id];
+        if (!idOk(id) || !isObj(d)) return;
+        base.dialogs[id] = { first: dateOr(d.first, today), n: Math.round(num(d.n, 1, 1e5, 1)) };
+      });
+    }
 
     if (Array.isArray(raw.dailyGoalDays)) {
       var seenDays = {};
@@ -265,9 +278,16 @@
    *          dailyGoalDays (ya contó para el sello; así no cuenta dos veces).
    *          El "plan" viejo NO se borra: se queda guardado como estaba.
    *
-   * Para la próxima versión (4), añade otro "if" debajo, por ejemplo:
-   *   if (raw.formatVersion === 3) { raw.vocab = {}; raw.formatVersion = 4; }
-   * y súbele dataVersion a 4 en config.js. Las pruebas de pruebas.js
+   *   3 → 4 (app 1.3.0, Fase 2A): vocabulario, gramática y diálogos.
+   *          Las palabras y la gramática usan las MISMAS tarjetas del repaso
+   *          (cards), con ids 'vocab:…' y 'gram:…': no hace falta convertir
+   *          nada. Se añaden: settings.furigana ('siempre'), settings.
+   *          newWordsGoal (0 = sin meta de palabras nuevas), counters.shadow
+   *          (grabaciones de shadowing, 0) y dialogs (diálogos hechos, vacío).
+   *
+   * Para la próxima versión (5), añade otro "if" debajo, por ejemplo:
+   *   if (raw.formatVersion === 4) { raw.kanji = {}; raw.formatVersion = 5; }
+   * y súbele dataVersion a 5 en config.js. Las pruebas de pruebas.js
    * comprueban que un progreso de ejemplo de cada versión se conserva.
    */
   function migrate(raw) {
@@ -289,6 +309,15 @@
       }
       raw.formatVersion = 3;
     }
+    if (raw.formatVersion === 3) {
+      if (!isObj(raw.settings)) raw.settings = {};
+      if (typeof raw.settings.furigana !== 'string') raw.settings.furigana = 'siempre';
+      if (typeof raw.settings.newWordsGoal !== 'number') raw.settings.newWordsGoal = 0;
+      if (!isObj(raw.counters)) raw.counters = {};
+      if (typeof raw.counters.shadow !== 'number') raw.counters.shadow = 0;
+      if (!isObj(raw.dialogs)) raw.dialogs = {};
+      raw.formatVersion = 4;
+    }
     return raw;
   }
 
@@ -304,13 +333,19 @@
   function storage() { return customStorage || window.localStorage; }
   function useStorage(fake) { customStorage = fake || null; }
 
+  // Perfil: el normal (el de ella) o 'prueba' (modo de prueba, ?dev=1).
+  // Cada perfil usa su propia clave, así el de prueba nunca toca el real.
+  var profile = '';
+  function key() { return CONFIG.storageKey + (profile ? ':' + profile : ''); }
+  function useProfile(name) { profile = name || ''; }
+
   /**
    * Copia de seguridad: antes de convertir un progreso de otra versión del
    * formato (o si el guardado está dañado), se guarda el texto ORIGINAL, sin
    * tocar, con otra clave. Si algo saliera mal, se puede recuperar (ver GUIA,
    * «Migración del progreso»). No pisa una copia que ya exista.
    */
-  function backupKey(label) { return CONFIG.storageKey + ':respaldo-' + label; }
+  function backupKey(label) { return key() + ':respaldo-' + label; }
   /**
    * Devuelve true si la copia quedó guardada (o ya existía una idéntica).
    * replace = true: la copia se reescribe (para «antes de importar»).
@@ -334,7 +369,7 @@
     var text = null;
     saveBlocked = null;
     try {
-      text = storage().getItem(CONFIG.storageKey);
+      text = storage().getItem(key());
       if (!text) {
         state = defaults();
       } else {
@@ -363,7 +398,7 @@
 
   function canUseStorage() {
     try {
-      var k = CONFIG.storageKey + ':prueba';
+      var k = key() + ':prueba-escritura';
       storage().setItem(k, '1');
       storage().removeItem(k);
       return true;
@@ -377,7 +412,7 @@
       return;
     }
     try {
-      storage().setItem(CONFIG.storageKey, JSON.stringify(state));
+      storage().setItem(key(), JSON.stringify(state));
       storageWorks = true;
     } catch (e) {
       storageWorks = false;
@@ -413,14 +448,36 @@
           mine.dailyGoalDays.forEach(function (d) { if (state.dailyGoalDays.indexOf(d) === -1) state.dailyGoalDays.push(d); });
           state.dailyGoalDays.sort();
         }
+        if (version < 4) {
+          // Lo de la Fase 2 que la pestaña vieja no conoce. Una pestaña vieja
+          // abierta ANTES de actualizar nunca cargó las tarjetas vocab:/gram: ni
+          // las lecciones de gramática: se conservan las de esta pestaña.
+          Object.keys(mine.cards).forEach(function (id) {
+            if (!state.cards[id] && (id.indexOf('vocab:') === 0 || id.indexOf('gram:') === 0)) state.cards[id] = mine.cards[id];
+          });
+          Object.keys(mine.lessons).forEach(function (id) { if (!state.lessons[id]) state.lessons[id] = mine.lessons[id]; });
+          state.settings.furigana = mine.settings.furigana;
+          state.settings.newWordsGoal = mine.settings.newWordsGoal;
+          state.counters.shadow = Math.max(state.counters.shadow, mine.counters.shadow);
+          Object.keys(mine.dialogs).forEach(function (id) { if (!state.dialogs[id]) state.dialogs[id] = mine.dialogs[id]; });
+        }
         save();
       }
       return true;
     } catch (e) { return false; }
   }
+  // Al volver a una pestaña que estaba dormida (caché del navegador), puede que
+  // otra pestaña haya guardado mientras tanto sin que esta se enterara: se relee.
+  function recheck() {
+    try {
+      var text = storage().getItem(key());
+      if (text && text !== JSON.stringify(state)) externalChange(text);
+    } catch (e) { /* nada */ }
+  }
   if (typeof window.addEventListener === 'function') {
+    window.addEventListener('pageshow', function (e) { if (e.persisted) recheck(); });
     window.addEventListener('storage', function (e) {
-      if (e.key === CONFIG.storageKey && e.newValue) externalChange(e.newValue);
+      if (e.key === key() && e.newValue) externalChange(e.newValue);
     });
   }
 
@@ -500,8 +557,11 @@
     s = s || state;
     var days = Object.keys(s.days).filter(function (k) { return s.days[k].ans > 0 || s.days[k].min >= 1; });
     var minutes = Object.keys(s.days).reduce(function (sum, k) { return sum + s.days[k].min; }, 0);
-    var mastered = Object.keys(s.cards).filter(function (id) { return App.srs.isMastered(s.cards[id]); }).length;
-    var learned = Object.keys(s.cards).length;
+    // «Caracteres» = tarjetas de kana; las palabras se cuentan aparte
+    var kanaIds = Object.keys(s.cards).filter(function (id) { return id.indexOf('kana:') === 0; });
+    var wordIds = Object.keys(s.cards).filter(function (id) { return id.indexOf('vocab:') === 0; });
+    var mastered = kanaIds.filter(function (id) { return App.srs.isMastered(s.cards[id]); }).length;
+    var learned = kanaIds.length;
     var lessons = Object.keys(s.lessons).filter(function (id) { return s.lessons[id].done; }).length;
     days.sort();
     return {
@@ -513,7 +573,11 @@
       learned: learned,
       lessons: lessons,
       stamps: Object.keys(s.stamps).length,
-      dojo: s.dojo ? s.dojo.answered : 0
+      dojo: s.dojo ? s.dojo.answered : 0,
+      words: wordIds.length,
+      wordsMastered: wordIds.filter(function (id) { return App.srs.isMastered(s.cards[id]); }).length,
+      dialogs: s.dialogs ? Object.keys(s.dialogs).length : 0,
+      shadow: s.counters && s.counters.shadow ? s.counters.shadow : 0
     };
   }
 
@@ -561,6 +625,11 @@
       clean.settings.dailyGoalOn = state.settings.dailyGoalOn;
       clean.settings.reviewCard = state.settings.reviewCard;
     }
+    // Ni de la furigana ni de la meta de palabras nuevas (formato 4)
+    if (fromVersion < 4) {
+      clean.settings.furigana = state.settings.furigana;
+      clean.settings.newWordsGoal = state.settings.newWordsGoal;
+    }
     return { ok: true, state: clean, summary: summary(clean), exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt.slice(0, 10) : null };
   }
 
@@ -590,8 +659,15 @@
       keys.sort(function (a, b) { return +a.slice(prefix.length) - +b.slice(prefix.length); });
       keys.slice(0, Math.max(0, keys.length - IMPORT_COPIES)).forEach(function (k) { st.removeItem(k); });
     } catch (e) { /* limpiar copias viejas no es imprescindible */ }
-    state = sanitize(newState);
-    state.formatVersion = CONFIG.dataVersion;
+    // Primero se intenta guardar lo nuevo; solo si se guardó, se usa. Así, si
+    // el almacenamiento está lleno, de verdad no cambia nada (ni en memoria).
+    var next = sanitize(newState);
+    next.formatVersion = CONFIG.dataVersion;
+    try {
+      storage().setItem(key(), JSON.stringify(next));
+      if (storage().getItem(key()) !== JSON.stringify(next)) return false;
+    } catch (e) { return false; }
+    state = next;
     save();
     return storageWorks;
   }
@@ -608,6 +684,8 @@
     migrate: migrate,
     load: load,
     useStorage: useStorage,
+    useProfile: useProfile,
+    get storageKey() { return key(); },
     backupKey: backupKey,
     save: save,
     onChange: onChange,

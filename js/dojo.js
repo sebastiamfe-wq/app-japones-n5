@@ -35,6 +35,7 @@
   }
 
   function isOpen(topic) {
+    if (App.dev && App.dev.unlockAll()) return true;
     var u = topic.unlock || {};
     var lessonsOk = unlockLessons(topic).every(App.path.lessonDone);
     var moduleOk = !u.module || App.path.isModuleMastered(App.path.moduleById(u.module));
@@ -58,9 +59,13 @@
     return 'Se abre más adelante en el camino.';
   }
 
-  /** Ejercicios que ella puede hacer hoy en ese tema (según lo que ya sabe). */
+  /**
+   * Ejercicios que ella puede hacer hoy en ese tema: con los caracteres que
+   * ya aprendió y, en los temas de la Fase 2, solo con palabras que ya está
+   * aprendiendo (están en su repaso).
+   */
   function exercisesFor(topic) {
-    return App.engine.build(topic, App.path.isTokenKnown);
+    return App.engine.build(topic, App.path.isTokenKnown, App.n5 ? App.n5.isKnown : null);
   }
 
   // ------------------------------------------------------------------

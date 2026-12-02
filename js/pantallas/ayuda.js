@@ -11,6 +11,7 @@
     { id: 'como', title: 'Cómo funciona la app', body: [
       ['p', 'La app tiene cuatro secciones: Camino, Dōjō, Libreta y Más. Abre siempre en el Camino.'],
       ['p', 'En el Camino están las lecciones en orden. Cada etapa se abre cuando la anterior queda firme.'],
+      ['p', 'Al terminar Pronunciación se abren Vocabulario y Gramática. El vocabulario es libre (tú eliges); la gramática va en orden.'],
       ['p', 'Para practicar, vuelve a la lección que quieras y toca «Practicar» (aparece en las lecciones que ya hiciste o empezaste). Ahí están los ejercicios de esa lección, la escritura a mano, una mini prueba y, cuando ya puedes leerlas, palabras y dictado. Todo eso cuenta para tu repaso.'],
       ['p', 'En el Hiragana y el Katakana también hay una «Práctica variada» de todo el módulo, que empieza por lo que más te cuesta.'],
       ['p', 'Al terminar una lección también puedes hacer, si quieres, la escritura a mano y la mini prueba.'],
@@ -19,17 +20,47 @@
     ] },
     { id: 'repaso', title: 'El repaso: para no olvidar', body: [
       ['p', 'Lo que aprendes vuelve justo antes de que se te olvide. Un carácter queda «dominado» cuando lo aciertas en días distintos.'],
-      ['p', 'Cuando hay caracteres listos para repasar, arriba del Camino aparece una tarjeta pequeña con el botón «Repasar». Una tanda es suficiente; lo que quede vuelve otro día.'],
-      ['p', 'Si prefieres no verla, quítala en Más → Ajustes («Mostrar en el Camino cuándo hay caracteres para repasar»). Lo que practiques en cada lección sigue contando para el repaso.']
+      ['p', 'Las palabras que eliges aprender y las lecciones de gramática también entran al repaso. Una palabra queda «dominada» igual que un carácter: cuando la aciertas en días distintos.'],
+      ['p', 'Cuando hay cosas listas para repasar (caracteres, palabras o gramática), arriba del Camino aparece una tarjeta pequeña con el botón «Repasar». Una tanda es suficiente; lo que quede vuelve otro día.'],
+      ['p', 'Si prefieres no verla, quítala en Más → Ajustes («Mostrar en el Camino cuándo hay cosas para repasar»). Lo que practiques sigue contando para el repaso.']
     ] },
     { id: 'meta', title: 'La meta diaria', body: [
       ['p', 'Es una preferencia: en Más → Ajustes → «Mi meta diaria» eliges los minutos o «Sin meta diaria».'],
       ['p', 'Su avance solo se ve en la Libreta. El día que llegas a ella aparece un mensaje corto y suma para los sellos. Si un día no llegas, no pasa nada.'],
       ['p', 'El tiempo se cuenta mientras usas la app (no si la dejas abierta sin tocarla).']
     ] },
+    { id: 'vocabulario', title: 'Vocabulario: las palabras por situaciones', body: [
+      ['p', 'En el Camino → Vocabulario están las situaciones de la vida real: presentarse, la familia, los números y el dinero, la hora… Entra a la que quieras.'],
+      ['p', 'Cada situación tiene temas. En cada tema ves las palabras con su lectura, su audio, su significado y una frase de ejemplo (toca una palabra para verla).'],
+      ['p', 'Tú eliges qué aprender: «Aprender esta palabra», o «Aprender todas las de este tema». Las que eliges entran a tu repaso. Nada es obligatorio.'],
+      ['p', 'Cada palabra dice si es nueva, si la estás aprendiendo o si ya la dominas. Con «Practicar este tema» la repasas de japonés a español, de español a japonés (escribiendo en romaji), de oído o dentro de una frase.'],
+      ['p', 'Si quieres un ritmo, en Más → Ajustes elige «Palabras nuevas por día». Es opcional y su avance solo se ve en la Libreta.'],
+      ['p', 'Cada situación tiene también «Frases útiles», que se dicen tal cual, con una explicación de cuándo usarlas, y sus diálogos.']
+    ] },
+    { id: 'furigana', title: 'Los kanji y la furigana', body: [
+      ['p', 'Las palabras se muestran como se escriben en Japón, con kanji, y con su lectura encima en pequeño (eso se llama furigana). No hace falta estudiar los kanji ahora.'],
+      ['p', 'En Más → Ajustes → «Lectura encima de los kanji» eliges: siempre, solo en las palabras que todavía no dominas, o nunca.']
+    ] },
+    { id: 'gramatica', title: 'Gramática', body: [
+      ['p', 'Las lecciones de gramática van en orden y empiezan por la forma cortés (です), la que usarías en el trabajo.'],
+      ['p', 'Si una lección usa palabras que todavía no viste, te las presenta primero. Después vienen la explicación corta, la estructura con colores, ejemplos con audio, los errores típicos de quien habla español y el bloque «Para tu cuaderno».'],
+      ['p', 'Al terminar, la lección entra a tu repaso y puedes volver con «Practicar». También se abre su tema en el Dōjō.']
+    ] },
+    { id: 'dialogos', title: 'Diálogos y juego de roles', body: [
+      ['p', 'Los diálogos están dentro de cada situación del vocabulario y se abren cuando terminas las lecciones de gramática que usan.'],
+      ['p', '«Escuchar»: todo el diálogo con audio; la traducción, si la quieres ver.'],
+      ['p', '«Juego de roles»: la app hace de la otra persona. Cuando te toca, eliges la respuesta (si no encaja, te explica por qué) o la dices en voz alta y comparas con la respuesta.']
+    ] },
+    { id: 'shadowing', title: 'Shadowing: grabarte y comparar', body: [
+      ['p', 'En las frases útiles, los ejemplos y los diálogos hay un botón «Shadowing»: escuchas la frase, te grabas repitiéndola y luego oyes tu grabación seguida del audio original. Puedes repetirlo las veces que quieras.'],
+      ['p', 'Tu grabación no se sube a ningún lado ni se guarda: vive solo en esa pantalla y se borra al salir.'],
+      ['p', 'La primera vez, el navegador pide permiso para usar el micrófono. Si dijiste que no y quieres activarlo: toca el candado junto a la dirección → Permisos → Micrófono → Permitir. Con la app instalada en Android: Ajustes del celular → Aplicaciones → Chrome → Permisos → Micrófono.'],
+      ['p', 'Si el dispositivo no tiene micrófono, todo lo demás funciona igual.']
+    ] },
     { id: 'dojo', title: 'El Dōjō: práctica libre', body: [
       ['p', 'Un dōjō (道場) es el lugar donde se entrena. En la pestaña «Dōjō» eliges un tema (por ejemplo, los hiragana que se confunden) y lo practicas cuando quieras, aparte del camino.'],
       ['p', 'Los temas se abren a medida que avanzas en el camino. Cada uno tiene una ficha con lo clave (que puedes imprimir para tu cuaderno) y ejercicios variados: elegir, completar, encontrar el error, ordenar bloques, escuchar pares de palabras, escribir en el cuaderno…'],
+      ['p', 'Los temas de partículas y gramática (は, の, も, か, から/まで) se abren con su lección de gramática y solo usan palabras que ya estás aprendiendo.'],
       ['p', 'Eliges cuánto practicar: 10 ejercicios, 20, o «Libre» hasta que decidas parar. No hay reloj.'],
       ['p', 'Lo que haces en el Dōjō no cambia tu camino: no mueve tu repaso, no cambia lo dominado ni lo desbloqueado. Sí cuenta como día de estudio (y suma para las metas y sellos de días). Dentro de cada tema verás tus aciertos y cómo han cambiado.'],
       ['p', 'Si un tema te está costando, el Dōjō te lo sugerirá en «Temas para reforzar». Es solo una sugerencia.']
@@ -137,8 +168,13 @@
       h('p', null, 'Los caracteres japoneses se muestran con Noto Sans JP, de Google, con licencia SIL Open Font License 1.1. El texto completo de la licencia está en fonts/OFL.txt. Se incluye solo la parte de la fuente que usa la app.'),
       h('h2', null, 'Audio'),
       h('p', null, 'La pronunciación usa la voz japonesa instalada en tu dispositivo (síntesis de voz del navegador). No se incluyen grabaciones.'),
+      h('h2', null, 'Vocabulario: JMdict y la lista N5'),
+      h('p', null, 'Las lecturas y los tipos de las palabras se comprobaron con JMdict, del Electronic Dictionary Research and Development Group (EDRDG), con licencia Creative Commons Atribución-CompartirIgual 4.0 (CC BY-SA 4.0).'),
+      h('p', null, h('a', { href: 'https://www.edrdg.org/edrdg/licence.html', rel: 'noopener', target: '_blank' }, 'edrdg.org')),
+      h('p', null, 'Qué palabras son de N5 se tomó como referencia de las listas JLPT de Jonathan Waller (tanos.co.uk), con licencia Creative Commons Atribución (CC BY). No existe una lista oficial.'),
+      h('p', null, h('a', { href: 'https://www.tanos.co.uk/jlpt/', rel: 'noopener', target: '_blank' }, 'tanos.co.uk/jlpt')),
       h('h2', null, 'Contenido'),
-      h('p', null, 'Las explicaciones, los trucos para recordar, los ejercicios y los sellos son originales de esta app.'));
+      h('p', null, 'Las explicaciones, los significados en español, las frases de ejemplo, los diálogos, los trucos para recordar, los ejercicios y los sellos son originales de esta app.'));
     App.ui.clear(container).appendChild(page);
   }
 

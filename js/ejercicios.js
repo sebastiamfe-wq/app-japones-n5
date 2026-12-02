@@ -12,6 +12,10 @@
  *   palabra    leer una palabra y escribir cómo se lee
  *   dictado    oír una palabra y escribirla (el romaji se convierte a kana)
  *   papel      escribir en el cuaderno y autoevaluarse
+ *   motor      (Fase 2) un ejercicio del motor genérico (motor.js) que
+ *              cuenta para una tarjeta: { type: 'motor', ex, card }. Así el
+ *              repaso mezcla caracteres, palabras ('vocab:…') y gramática
+ *              ('gram:…') en una sola sesión.
  *
  * Los ejercicios de un solo kana actualizan el repaso espaciado (srs.js).
  * Los de palabras cuentan como actividad del día.
@@ -142,6 +146,10 @@
   // finish(correct, feedbackNode) cierra el ejercicio.
   // ------------------------------------------------------------------
   var RENDER = {
+    motor: function (area, ex, finish) {
+      App.engine.RENDER[ex.ex.type](area, ex.ex, function (ok, detail, flag) { finish(ok, detail, null, flag); });
+    },
+
     leer: function (area, ex, finish) {
       var item = ex.item;
       area.appendChild(h('p', { class: 'consigna' }, '¿Cómo se lee?'));
@@ -252,6 +260,19 @@
     }
   };
 
+  // Cómo se nombra una tarjeta en los mensajes: el kana, la palabra o la lección
+  function cardLabel(card) {
+    if (!card) return null;
+    if (card.indexOf('vocab:') === 0) { var w = App.n5.word(card.slice(6)); return w ? w.jp : null; }
+    if (card.indexOf('gram:') === 0) { var l = App.data.lessons[card.slice(5)]; return l ? l.short || l.title : null; }
+    return card.replace(/^kana:/, '');
+  }
+  function masteredText(ex) {
+    if (ex.item) return '¡' + ex.item.kana + ' ya está dominado!';
+    if (ex.card && ex.card.indexOf('vocab:') === 0) return '¡' + cardLabel(ex.card) + ' ya está dominada!';
+    return '¡Ya lo dominas!';
+  }
+
   // ------------------------------------------------------------------
   // Reproductor de sesiones
   // ------------------------------------------------------------------
@@ -296,19 +317,23 @@
 
     function answered(ex, ok, detail, flag) {
       var newlyMastered = false;
-      if (ex.item) {
-        var r = App.progress.recordAnswer(App.kana.cardId(ex.item.kana), ok);
+      // La repetición de lo fallado es para practicarlo en el momento: no se
+      // anota otra vez en el repaso (si no, el mismo día contaría como acierto)
+      if (ex._retry) {
+        App.progress.recordActivity(ok);
+      } else if (ex.item || ex.card) {
+        var r = App.progress.recordAnswer(ex.card || App.kana.cardId(ex.item.kana), ok);
         newlyMastered = r.newlyMastered;
       } else {
         App.progress.recordActivity(ok);
       }
-      results.push({ ex: ex, ok: ok, almost: flag === 'casi' });
+      if (!ex._retry) results.push({ ex: ex, ok: ok, almost: flag === 'casi' });
 
       // Lo fallado vuelve una vez al final de la sesión, para practicarlo ya
-      var key = ex.type + ':' + (ex.item ? ex.item.kana : ex.word.word);
+      var key = ex.type + ':' + (ex.card || (ex.item ? ex.item.kana : ex.word.word));
       if (!ok && options.retryWrong !== false && !retried[key]) {
         retried[key] = true;
-        queue.push(ex);
+        queue.push(Object.assign({}, ex, { _retry: true }));
       }
 
       var title = ok ? App.ui.pick(PRAISE) : (flag === 'casi' ? 'Casi' : 'Repasemos este');
@@ -317,7 +342,7 @@
       feedback.className = 'retro ' + (ok ? 'bien' : 'repaso');
       feedback.appendChild(h('div', { class: 'retro-caja' },
         h('p', { class: 'retro-titulo' }, ok ? App.ui.icon('check', 20) : null, title),
-        newlyMastered ? h('p', { class: 'dominado' }, '¡' + ex.item.kana + ' ya está dominado!') : null,
+        newlyMastered ? h('p', { class: 'dominado' }, masteredText(ex)) : null,
         detail || null,
         nextBtn));
       nextBtn.focus();
@@ -330,13 +355,15 @@
       var good = firstTry.filter(function (r) { return r.ok; }).length;
       var toReview = [];
       results.forEach(function (r) {
-        if (!r.ok && r.ex.item && toReview.indexOf(r.ex.item.kana) === -1) toReview.push(r.ex.item.kana);
+        var label = r.ex.item ? r.ex.item.kana : cardLabel(r.ex.card);
+        if (!r.ok && label && toReview.indexOf(label) === -1) toReview.push(label);
       });
       var message = good === total ? '¡Todo bien! Se nota la práctica.' :
         good >= total * 0.7 ? 'Muy buen trabajo.' : 'Cada repaso cuenta. Lo que hoy cuesta, en unos días sale solo.';
       App.ui.clear(area);
       area.appendChild(h('div', { class: 'resultado' },
-        h('p', { class: 'resultado-cifra' }, good + ' de ' + total),
+        // Sin nota grande: lo hecho, en palabras
+        h('p', { class: 'grande' }, 'Hiciste ' + total + (total === 1 ? ' ejercicio' : ' ejercicios') + ' · ' + good + (good === 1 ? ' salió' : ' salieron') + ' a la primera'),
         h('p', null, message),
         toReview.length ? h('div', null,
           h('p', { class: 'pista' }, 'Volverán pronto en tu repaso:'),
