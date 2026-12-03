@@ -64,6 +64,7 @@ var ASSETS = [
   'js/n5.js',
   'js/progreso.js',
   'js/avance.js',
+  'js/copias.js',
   'js/ui.js',
   'js/voz.js',
   'js/trazos-vista.js',
@@ -77,6 +78,7 @@ var ASSETS = [
   'js/n5-vista.js',
   'js/dojo.js',
   'js/dialogos.js',
+  'js/admin.js',
   'js/pantallas/comunes.js',
   'js/pantallas/bienvenida.js',
   'js/pantallas/camino.js',
@@ -87,9 +89,19 @@ var ASSETS = [
   'js/pantallas/dialogo.js',
   'js/pantallas/libreta.js',
   'js/pantallas/ajustes.js',
+  'js/pantallas/copias.js',
+  'js/pantallas/admin.js',
   'js/pantallas/imprimir.js',
   'js/pantallas/ayuda.js',
   'js/app.js'
+];
+
+// Archivos que pueden NO existir: js/admin-config.js solo está si se creó la
+// clave del modo administrador (herramientas/crear-clave-admin.js). Se guardan
+// si están, pero si faltan la instalación no falla (no van en ASSETS porque
+// cache.addAll() falla entera si falta uno solo).
+var OPTIONAL = [
+  'js/admin-config.js'
 ];
 
 // Instalación: descargar todo a la caché nueva.
@@ -97,7 +109,13 @@ var ASSETS = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(ASSETS.map(function (url) { return new Request(url, { cache: 'reload' }); }));
+      return cache.addAll(ASSETS.map(function (url) { return new Request(url, { cache: 'reload' }); })).then(function () {
+        return Promise.all(OPTIONAL.map(function (url) {
+          return fetch(new Request(url, { cache: 'reload' })).then(function (response) {
+            if (response && response.ok) return cache.put(url, response);
+          }).catch(function () { /* no existe: no pasa nada */ });
+        }));
+      });
     })
   );
 });

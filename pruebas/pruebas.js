@@ -429,8 +429,15 @@
   // debe ser idéntico. (withoutV3 quita lo del 3 y lo del 4; withoutV4, solo lo del 4.)
   var NEW_IN_3 = { settings: ['dailyGoalOn', 'reviewCard'], top: ['dailyGoalDays'] };
   var NEW_IN_4 = { settings: ['furigana', 'newWordsGoal'], counters: ['shadow'], top: ['dialogs'] };
-  function withoutV4(state) {
+  var NEW_IN_5 = ['unlocks', 'reminders'];
+  // Quita lo del formato 5 (app 1.4.0)
+  function withoutV5(state) {
     var c = copy(state);
+    NEW_IN_5.forEach(function (k) { delete c[k]; });
+    return c;
+  }
+  function withoutV4(state) {
+    var c = withoutV5(state);
     NEW_IN_4.settings.forEach(function (k) { if (c.settings) delete c.settings[k]; });
     NEW_IN_4.counters.forEach(function (k) { if (c.counters) delete c.counters[k]; });
     NEW_IN_4.top.forEach(function (k) { delete c[k]; });
@@ -443,10 +450,12 @@
     return c;
   }
 
-  test('migración: el formato actual es el 4', function () {
-    eq(CURRENT, 4);
+  test('migración: el formato actual es el 5', function () {
+    eq(CURRENT, 5);
     var d = App.progress.defaults();
-    eq(d.formatVersion, 4);
+    eq(d.formatVersion, 5);
+    deepEq(d.unlocks, { modules: [], lessons: [] }, 'nada abierto a mano');
+    deepEq(d.reminders, { exportedAt: null, exportDismissedAt: null });
     eq(d.settings.furigana, 'siempre', 'furigana siempre');
     eq(d.settings.newWordsGoal, 0, 'sin meta de palabras nuevas');
     eq(d.counters.shadow, 0);
@@ -468,7 +477,7 @@
     eq(migrated.settings.dailyMinutes, V1.data.settings.dailyMinutes, 'su tiempo diario pasa a ser su meta');
     deepEq(migrated.dailyGoalDays, [], 'su plan de ese día no estaba completo');
     // Y no aparece nada inventado
-    eq(Object.keys(migrated).sort().join(','), V1_SECTIONS.concat(['formatVersion', 'dojo', 'dailyGoalDays', 'dialogs']).sort().join(','));
+    eq(Object.keys(migrated).sort().join(','), V1_SECTIONS.concat(['formatVersion', 'dojo', 'dailyGoalDays', 'dialogs'], NEW_IN_5).sort().join(','));
   });
   test('migración: se conservan los resúmenes (dominados, días, sellos, horas)', function () {
     var before = App.progress.summary(App.progress.sanitize(copy(V1.data)));
@@ -832,7 +841,7 @@
     eq(migrated.formatVersion, CURRENT);
     var old = withoutV3(migrated);
     V2_SECTIONS.forEach(function (k) { deepEq(old[k], V2.data[k], k); });
-    eq(Object.keys(migrated).sort().join(','), V2_SECTIONS.concat(['formatVersion', 'dailyGoalDays', 'dialogs']).sort().join(','), 'nada inventado');
+    eq(Object.keys(migrated).sort().join(','), V2_SECTIONS.concat(['formatVersion', 'dailyGoalDays', 'dialogs'], NEW_IN_5).sort().join(','), 'nada inventado');
     eq(migrated.settings.dailyGoalOn, true, 'la meta diaria queda activada');
     eq(migrated.settings.dailyMinutes, V2.data.settings.dailyMinutes, 'con sus mismos minutos');
     eq(migrated.settings.reviewCard, true);
@@ -924,7 +933,7 @@
       eq(st.dojo.answered, 23, 'el Dōjō de la otra pestaña');
     });
   });
-  test('importar dos veces no borra el progreso original (se guardan las 3 últimas copias)', function () {
+  test('importar varias veces no borra el progreso original (desde la 1.4.0 no se borra ninguna copia)', function () {
     var fake = fakeStorage({});
     withStorage(fake, function () {
       var mine = App.progress.defaults();
@@ -935,7 +944,9 @@
       ok(App.progress.replaceState(App.progress.parseImport(JSON.stringify(V2)).state), 'segunda importación');
       ok(backupsOf(fake, 'antes-de-importar-').indexOf(original) !== -1, 'se perdió la copia de su progreso');
       for (var i = 0; i < 4; i++) App.progress.replaceState(App.progress.defaults());
-      eq(backupsOf(fake, 'antes-de-importar-').length, 3, 'solo las 3 últimas');
+      var all = backupsOf(fake, 'antes-de-importar-');
+      eq(all.filter(function (c, i) { return all.indexOf(c) === i; }).length, all.length, 'una copia idéntica no se repite');
+      ok(backupsOf(fake, 'antes-de-importar-').indexOf(original) !== -1, 'la copia original sigue ahí');
     });
   });
   test('importar: si no se puede guardar, lo dice (no se anuncia como hecho)', function () {
@@ -1481,7 +1492,7 @@
     eq(migrated.formatVersion, CURRENT);
     var old = withoutV4(migrated);
     V3_SECTIONS.forEach(function (k) { deepEq(old[k], V3.data[k], k); });
-    eq(Object.keys(migrated).sort().join(','), V3_SECTIONS.concat(['formatVersion', 'dialogs']).sort().join(','), 'nada inventado');
+    eq(Object.keys(migrated).sort().join(','), V3_SECTIONS.concat(['formatVersion', 'dialogs'], NEW_IN_5).sort().join(','), 'nada inventado');
     eq(migrated.settings.furigana, 'siempre');
     eq(migrated.settings.newWordsGoal, 0, 'sin meta de palabras: nada obligatorio');
     eq(migrated.counters.shadow, 0);
@@ -1549,7 +1560,7 @@
     V1_SECTIONS.forEach(function (k) { deepEq(withoutV3(a)[k], V1.data[k], 'v1.' + k); });
     var b = App.progress.sanitize(App.progress.migrate(copy(V2.data)));
     V2_SECTIONS.forEach(function (k) { deepEq(withoutV3(b)[k], V2.data[k], 'v2.' + k); });
-    eq(a.formatVersion, 4); eq(b.formatVersion, 4);
+    eq(a.formatVersion, CURRENT); eq(b.formatVersion, CURRENT);
   });
   test('formato 4: exportar e importar conserva palabras, diálogos y ajustes nuevos', function () {
     withStorage(fakeStorage({}), function () {
@@ -1642,6 +1653,593 @@
     ok(!App.dev.unlockAll() && !App.dev.allKnown());
   });
 
+  // =====================================================================
+  // 14. Versión 1.4.0: el bloqueo del Camino, formato 5, copias de
+  //     seguridad y modo administrador
+  // =====================================================================
+  var V4 = App.testFixtures.progressV4;
+  var V4_SECTIONS = V3_SECTIONS.concat(['dialogs']);
+
+  // Ejecuta fn con «hoy» = day (y lo devuelve como estaba)
+  function onDay(day, fn) {
+    var real = App.dates.today;
+    App.dates.today = function () { return day; };
+    try { return fn(); } finally { App.dates.today = real; }
+  }
+  // Un progreso de formato 3 (app 1.2.0) realista: Escritura y todo Hiragana
+  // terminados hace poco, con sus caracteres todavía sin dominar.
+  function earlyV3() {
+    var d = withoutV4(V4.data);
+    d.formatVersion = 3;
+    return d;
+  }
+  // Repasa, día a día, todo lo que ofrece «Repasar <módulo>» (tandas de 20),
+  // acertando. Devuelve el día en que se abre el módulo «next».
+  function daysUntilOpen(startDay, module, next, maxDays) {
+    var day = startDay;
+    for (var i = 0; i <= maxDays; i++) {
+      var opened = onDay(day, function () {
+        var guard = 0;
+        for (var ids = App.practice.unlockReviewIds(module); ids.length && guard < 30; ids = App.practice.unlockReviewIds(module), guard++) {
+          ids.slice(0, App.practice.REVIEW_BATCH).forEach(function (id) { App.progress.recordAnswer(id, true); });
+        }
+        return App.path.isModuleOpen(next);
+      });
+      if (opened) return day;
+      day = App.dates.addDays(day, 1);
+    }
+    return null;
+  }
+
+  test('bloqueo (b): progreso nuevo desde cero: al terminar la primera lección se abre Hiragana', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.load();
+      eq(App.path.nextLesson(), 'escritura-1');
+      App.progress.completeLesson('escritura-1');
+      eq(App.path.moduleStatus(App.path.moduleById('escritura')), 'dominado');
+      eq(App.path.moduleStatus(App.path.moduleById('hiragana')), 'abierto');
+      eq(App.path.nextLesson(), 'hira-a');
+      ok(App.path.isLessonOpen('hira-a') && !App.path.isLessonOpen('hira-ka'));
+    });
+  });
+  test('bloqueo (a): un progreso v3 con Hiragana terminado, al migrar, se conserva y queda esperando (no roto)', function () {
+    var fake = fakeStorage({});
+    fake.data[KEY] = JSON.stringify(earlyV3());
+    withStorage(fake, function () {
+      onDay('2026-12-02', function () {
+        var s = App.progress.load();
+        eq(s.formatVersion, CURRENT);
+        var hira = App.path.moduleById('hiragana');
+        eq(App.path.lessonsDoneCount(hira), hira.lessons.length, 'lecciones de Hiragana terminadas');
+        eq(App.path.waitingModule().id, 'hiragana', 'Hiragana espera a dominar sus caracteres');
+        eq(App.path.moduleStatus(App.path.moduleById('katakana')), 'cerrado');
+        ok(App.practice.unlockReviewIds(hira).length > 0, 'el Camino ofrece repasar Hiragana');
+      });
+    });
+  });
+  test('bloqueo: con «Repasar Hiragana» Katakana se abre en pocos días, el día que anuncia el Camino', function () {
+    var fake = fakeStorage({});
+    fake.data[KEY] = JSON.stringify(earlyV3());
+    withStorage(fake, function () {
+      var hira = App.path.moduleById('hiragana'), kata = App.path.moduleById('katakana');
+      var est = onDay('2026-12-02', function () { App.progress.load(); return App.path.openEstimate(hira); });
+      ok(est.date > '2026-12-02', 'todavía no: ' + est.date);
+      var opened = daysUntilOpen('2026-12-02', hira, kata, 30);
+      ok(opened, 'Katakana nunca se abrió');
+      ok(App.dates.diffDays('2026-12-02', opened) <= 6, 'tardó demasiado: ' + opened);
+      eq(opened, est.date, 'la fecha que se muestra en el Camino');
+    });
+  });
+  test('bloqueo: la causa (una sola tanda de 20 al día tardaba casi dos semanas) ya no frena', function () {
+    // Desde cero: termina Escritura y todo Hiragana el mismo día
+    function finishHiragana() {
+      App.progress.load();
+      App.path.moduleById('escritura').lessons.concat(App.path.moduleById('hiragana').lessons).forEach(function (lid) {
+        var ids = App.lessonTools.lessonCardIds(App.data.lessons[lid]);
+        App.progress.introduceCards(ids);
+        ids.forEach(function (id) { App.progress.recordAnswer(id, true); });
+        App.progress.completeLesson(lid);
+      });
+    }
+    var kata = App.path.moduleById('katakana'), hira = App.path.moduleById('hiragana');
+    var slow = null;
+    withStorage(fakeStorage({}), function () {
+      onDay('2026-12-01', finishHiragana);
+      for (var d = 1; d <= 30 && !slow; d++) {
+        var day = App.dates.addDays('2026-12-01', d);
+        onDay(day, function () {
+          // Lo que pasaba en la 1.3.0: solo la tarjeta del Camino (una tanda y se esconde)
+          App.practice.dueAll().slice(0, App.practice.REVIEW_BATCH).forEach(function (id) { App.progress.recordAnswer(id, true); });
+          if (App.path.isModuleOpen(kata)) slow = day;
+        });
+      }
+    });
+    var fast;
+    withStorage(fakeStorage({}), function () {
+      onDay('2026-12-01', finishHiragana);
+      fast = daysUntilOpen('2026-12-02', hira, kata, 30);
+    });
+    ok(slow && App.dates.diffDays('2026-12-01', slow) >= 10, 'con una tanda al día: ' + slow);
+    ok(fast && App.dates.diffDays('2026-12-01', fast) <= 5, 'repasando lo que toca: ' + fast);
+  });
+  test('bloqueo: «Repasar Hiragana» sigue disponible después de una tanda (no se esconde)', function () {
+    var fake = fakeStorage({});
+    fake.data[KEY] = JSON.stringify(earlyV3());
+    withStorage(fake, function () {
+      onDay('2026-12-04', function () {
+        App.progress.load();
+        var hira = App.path.moduleById('hiragana');
+        var first = App.practice.unlockReviewIds(hira);
+        ok(first.length > App.practice.REVIEW_BATCH, 'hay más de una tanda: ' + first.length);
+        first.slice(0, App.practice.REVIEW_BATCH).forEach(function (id) { App.progress.recordAnswer(id, true); });
+        var rest = App.practice.unlockReviewIds(hira);
+        eq(rest.length, first.length - App.practice.REVIEW_BATCH, 'lo que queda se puede seguir repasando hoy');
+        ok(rest.every(function (id) { return id.indexOf('kana:') === 0 && App.path.moduleKana(hira).indexOf(id.slice(5)) !== -1; }), 'solo caracteres de Hiragana');
+      });
+    });
+  });
+
+  // --- Formato 5 (app 1.4.0) ---
+  test('migración 4 → 5: el progreso de ejemplo (formato 4) se conserva intacto', function () {
+    var migrated = App.progress.sanitize(App.progress.migrate(copy(V4.data)));
+    eq(migrated.formatVersion, CURRENT);
+    var old = withoutV5(migrated);
+    V4_SECTIONS.forEach(function (k) { deepEq(old[k], V4.data[k], k); });
+    eq(Object.keys(migrated).sort().join(','), V4_SECTIONS.concat(['formatVersion'], NEW_IN_5).sort().join(','), 'nada inventado');
+    deepEq(migrated.unlocks, { modules: [], lessons: [] }, 'nada abierto a mano');
+    deepEq(migrated.reminders, { exportedAt: null, exportDismissedAt: null });
+    var before = App.progress.summary(copy(V4.data));
+    var after = App.progress.summary(migrated);
+    Object.keys(before).forEach(function (k) { eq(after[k], before[k], 'resumen.' + k); });
+  });
+  test('migración 4 → 5: al abrir la app queda una copia del original (respaldo-v4); 1, 2 y 3 → 5 de un salto', function () {
+    var original = JSON.stringify(V4.data);
+    var fake = fakeStorage({});
+    fake.data[KEY] = original;
+    withStorage(fake, function () {
+      var s = App.progress.load();
+      eq(App.progress.saveBlocked, null);
+      V4_SECTIONS.forEach(function (k) { deepEq(withoutV5(s)[k], V4.data[k], k); });
+      eq(fake.getItem(App.progress.backupKey('v4')), original, 'copia del original');
+      App.progress.recordActivity(true);
+      eq(JSON.parse(fake.getItem(KEY)).formatVersion, CURRENT);
+    });
+    [V1, V2, V3].forEach(function (fx, i) {
+      var m = App.progress.sanitize(App.progress.migrate(copy(fx.data)));
+      eq(m.formatVersion, CURRENT, 'v' + (i + 1));
+      deepEq(m.unlocks, { modules: [], lessons: [] });
+    });
+  });
+  test('migración 4 → 5: un archivo exportado con la 1.3 se importa; otra pestaña vieja no borra lo abierto a mano', function () {
+    var r = App.progress.parseImport(JSON.stringify(V4));
+    ok(r.ok, r.error);
+    V4_SECTIONS.forEach(function (k) { deepEq(withoutV5(r.state)[k], V4.data[k], k); });
+    withStorage(fakeStorage({}), function () {
+      var s = App.progress.sanitize(App.progress.migrate(copy(V4.data)));
+      s.unlocks.modules.push('katakana'); s.reminders.exportedAt = '2026-12-01';
+      App.progress.replaceState(s);
+      ok(App.progress.externalChange(JSON.stringify(V4.data)), 'la pestaña vieja guardó');
+      deepEq(App.progress.state.unlocks.modules, ['katakana'], 'se conserva lo abierto a mano');
+      eq(App.progress.state.reminders.exportedAt, '2026-12-01');
+    });
+  });
+  test('formato 5: datos raros en lo nuevo se corrigen sin romper nada', function () {
+    var s = App.progress.sanitize({ unlocks: { modules: ['katakana', '<x>', 'katakana', 5], lessons: 'todo' }, reminders: { exportedAt: 'ayer', exportDismissedAt: '2026-12-01' } });
+    deepEq(s.unlocks, { modules: ['katakana'], lessons: [] });
+    eq(s.reminders.exportedAt, null); eq(s.reminders.exportDismissedAt, '2026-12-01');
+  });
+
+  // --- Copias de seguridad ---
+  function allBackupKeys(fake) { return Object.keys(fake.data).filter(function (k) { return k.indexOf(App.progress.backupKey('')) === 0; }).sort(); }
+  test('copias: una automática por día, se conservan las 7 más recientes, y NUNCA se borra otra copia', function () {
+    var fake = fakeStorage({});
+    var others = ['v3', 'v4', 'danado-1700000000000', 'antes-de-importar-1700000000001', 'antes-de-restaurar-1700000000002',
+      'antes-de-admin-1700000000003', 'antes-de-reiniciar-1700000000004', 'auto-cosa-rara', 'otra-copia'];
+    others.forEach(function (l) { fake.data[App.progress.backupKey(l)] = '{"formatVersion":3}'; });
+    fake.data[KEY] = JSON.stringify(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+    withStorage(fake, function () {
+      App.progress.load();
+      for (var d = 0; d < 12; d++) {
+        var day = App.dates.addDays('2026-12-01', d);
+        onDay(day, function () {
+          ok(App.backups.autoDaily(), 'copia del ' + day);
+          eq(App.backups.autoDaily(), null, 'una sola por día');
+          App.progress.recordActivity(true);
+        });
+      }
+      var autos = App.backups.autoKeys();
+      eq(autos.length, 7, 'siete automáticas');
+      eq(autos[0], App.progress.backupKey('auto-2026-12-06'), 'las más recientes');
+      others.forEach(function (l) { ok(fake.getItem(App.progress.backupKey(l)) !== null, 'se borró la copia ' + l); });
+    });
+  });
+  test('copias: un progreso vacío no ocupa copias automáticas (no desplaza las buenas)', function () {
+    withStorage(fakeStorage({}), function () {
+      App.progress.load();
+      eq(App.backups.autoDaily(), null);
+    });
+  });
+  test('copias: la lista muestra fecha y resumen; restaurar guarda antes lo actual y migra la copia', function () {
+    var fake = fakeStorage({});
+    fake.data[App.progress.backupKey('v3')] = JSON.stringify(V3.data);
+    fake.data[App.progress.backupKey('danado-1764000000000')] = '{"roto';
+    withStorage(fake, function () {
+      onDay('2026-12-02', function () {
+        App.progress.load();
+        App.progress.completeLesson('escritura-1');
+        var mine = JSON.stringify(App.progress.state);
+        App.backups.autoDaily();
+        var list = App.backups.list();
+        var auto = list.filter(function (c) { return c.kind === 'auto'; })[0];
+        eq(auto.date, '2026-12-02'); ok(auto.ok); eq(auto.summary.lessons, 1);
+        var bad = list.filter(function (c) { return c.kind === 'danado'; })[0];
+        ok(!bad.ok && bad.error, 'una copia dañada se muestra sin romper la lista');
+        var v3 = list.filter(function (c) { return c.label === 'v3'; })[0];
+        eq(v3.summary.lessons, App.progress.summary(V3.data).lessons);
+        var r = App.backups.restore(App.progress.backupKey('v3'));
+        ok(r.ok, r.error);
+        eq(App.progress.state.formatVersion, CURRENT, 'migrada al formato actual');
+        V3_SECTIONS.forEach(function (k) { deepEq(withoutV4(App.progress.state)[k], V3.data[k], k); });
+        var before = backupsOf(fake, 'antes-de-restaurar-');
+        eq(before.length, 1); eq(before[0], mine, 'lo que había quedó en una copia');
+        eq(fake.getItem(App.progress.backupKey('v3')), JSON.stringify(V3.data), 'la copia restaurada sigue ahí');
+        // Y se puede deshacer
+        var undo = App.backups.list().filter(function (c) { return c.kind === 'antes-de-restaurar'; })[0];
+        ok(App.backups.restore(undo.key).ok);
+        eq(JSON.stringify(App.progress.state), mine, 'deshecho');
+      });
+    });
+  });
+  test('copias: una copia de una versión más nueva no se restaura', function () {
+    var fake = fakeStorage({});
+    fake.data[App.progress.backupKey('antes-de-admin-1')] = JSON.stringify({ formatVersion: CURRENT + 1, cards: {} });
+    withStorage(fake, function () {
+      App.progress.load();
+      var before = JSON.stringify(App.progress.state);
+      ok(!App.backups.restore(App.progress.backupKey('antes-de-admin-1')).ok);
+      eq(JSON.stringify(App.progress.state), before);
+    });
+  });
+  test('recordatorio de exportar: una vez al mes, se descarta y vuelve al mes siguiente', function () {
+    var s = App.progress.sanitize(App.progress.migrate(copy(V4.data)));
+    s.createdAt = '2026-11-20';
+    ok(!App.backups.reminderDue(s, '2026-12-10'), 'todavía no');
+    ok(App.backups.reminderDue(s, '2026-12-20'), 'al mes');
+    s.reminders.exportDismissedAt = '2026-12-20';
+    ok(!App.backups.reminderDue(s, '2027-01-05'), 'descartado');
+    ok(App.backups.reminderDue(s, '2027-01-19'), 'vuelve al mes');
+    s.reminders.exportedAt = '2027-01-19';
+    ok(!App.backups.reminderDue(s, '2027-02-10'), 'recién exportado');
+    ok(!App.backups.reminderDue(App.progress.defaults(), '2030-01-01'), 'sin progreso no se muestra');
+  });
+
+  // --- Sin modo administrador ---
+  test('reiniciar: sin el modo administrador no se puede (el progreso queda igual)', function () {
+    ok(!App.admin.isActive(), 'en las pruebas no hay sesión');
+    var fake = fakeStorage({});
+    withStorage(fake, function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+      var before = fake.getItem(KEY);
+      eq(App.progress.resetAll(), false);
+      eq(fake.getItem(KEY), before, 'no se borró nada');
+    });
+  });
+  test('admin: sin sesión, ninguna acción cambia el progreso', function () {
+    var fake = fakeStorage({});
+    withStorage(fake, function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+      var before = fake.getItem(KEY);
+      var keys = Object.keys(fake.data).length;
+      [App.admin.completeUntil({ type: 'module', id: 'pronunciacion' }), App.admin.setModuleUnlocked('katakana', true),
+        App.admin.setLessonUnlocked('kata-a', true), App.admin.setItemStatus('kana', 'あ', 'nuevo'), App.admin.resetProgress()]
+        .forEach(function (r, i) { ok(!r.ok, 'acción ' + i + ' se hizo sin sesión'); });
+      eq(fake.getItem(KEY), before);
+      eq(Object.keys(fake.data).length, keys, 'tampoco se escribió nada más');
+    });
+  });
+  test('escalonado: los repasos de lo dominado se reparten (como mucho 8 por día, ninguno hoy)', function () {
+    [1, 5, 30, 104, 224, 400].forEach(function (n) {
+      var dates = App.admin.staggerDates(n, '2026-12-02');
+      eq(dates.length, n);
+      var per = {};
+      dates.forEach(function (d) { per[d] = (per[d] || 0) + 1; ok(d > '2026-12-02', 'nada vence hoy'); });
+      var max = Object.keys(per).reduce(function (m, d) { return Math.max(m, per[d]); }, 0);
+      ok(max <= Math.max(8, Math.ceil(n / 42)), n + ' tarjetas: ' + max + ' en un día');
+      eq(dates[0], '2026-12-03', 'empiezan mañana');
+      ok(App.dates.diffDays('2026-12-02', dates[n - 1]) <= 42, 'en 6 semanas como mucho');
+      if (n >= 56) ok(App.dates.diffDays('2026-12-02', dates[n - 1]) >= 7, 'repartidos en semanas');
+    });
+  });
+
+  test('copias: con el almacenamiento lleno, la copia del día no borra las automáticas que ya hay', function () {
+    var fake = fakeStorage({});
+    fake.data[KEY] = JSON.stringify(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+    withStorage(fake, function () {
+      App.progress.load();
+      ['2026-11-25', '2026-11-26', '2026-11-27'].forEach(function (d) { onDay(d, function () { App.backups.autoDaily(); }); });
+      var realSet = fake.setItem;
+      fake.setItem = function (k, v) { if (k.indexOf(':respaldo-auto-') !== -1) throw new Error('lleno'); realSet(k, v); };
+      for (var i = 0; i < 10; i++) onDay('2026-11-28', function () { eq(App.backups.autoDaily(), null); });
+      eq(App.backups.autoKeys().length, 3, 'siguen las tres');
+    });
+  });
+  test('copias: varias acciones seguidas sobre el mismo progreso no repiten la misma copia', function () {
+    var fake = fakeStorage({});
+    withStorage(fake, function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+      var a = App.progress.snapshot('antes-de-admin');
+      eq(App.progress.snapshot('antes-de-reiniciar'), a, 'la misma copia');
+      App.progress.recordActivity(true);
+      ok(App.progress.snapshot('antes-de-admin') !== a, 'con un cambio, copia nueva');
+    });
+  });
+  test('escalonado: tiene en cuenta los repasos que ya había (varias acciones no se amontonan)', function () {
+    var cards = {};
+    for (var i = 0; i < 8; i++) cards['x' + i] = { due: '2026-12-03' };
+    var d = App.admin.staggerDates(3, '2026-12-02', cards);
+    ok(d.every(function (x) { return x !== '2026-12-03'; }), 'mañana ya tenía 8: ' + d.join(','));
+  });
+  test('bloqueo: la fecha estimada no cuenta caracteres que no vuelven solos al repaso', function () {
+    withStorage(fakeStorage({}), function () {
+      onDay('2026-12-02', function () {
+        var s = App.progress.sanitize(App.progress.migrate(copy(V4.data)));
+        App.path.moduleKana(App.path.moduleById('hiragana')).slice(0, 20).forEach(function (k) { delete s.cards[App.kana.cardId(k)]; });
+        App.progress.replaceState(s);
+        eq(App.path.openEstimate(App.path.moduleById('hiragana')).date, '9999-12-31', 'con 20 sin tarjeta no llega al 90 %');
+      });
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // Pruebas que esperan (la clave usa Web Crypto, que es asíncrono)
+  // ---------------------------------------------------------------------
+  var asyncTests = [];
+  function testAsync(name, fn) { asyncTests.push({ name: name, fn: fn }); }
+  var TEST_PASS = 'una frase de prueba larga';
+  var TEST_SALT = 'cHJ1ZWJhLXNhbC0xMjM0NQ==';
+  var TEST_ITER = 100000;
+  function testConfig(tool) {
+    var hash = tool ? Promise.resolve(tool.derive(TEST_PASS, TEST_SALT, TEST_ITER)) : App.admin.derive(TEST_PASS, TEST_SALT, TEST_ITER);
+    return hash.then(function (hsh) { return { algorithm: 'PBKDF2-SHA-256', iterations: TEST_ITER, salt: TEST_SALT, hash: hsh }; });
+  }
+  // Con almacén de mentira, reloj controlado y sesión iniciada con la clave de prueba
+  function withAdmin(tool, fake, fn) {
+    var t = Date.parse('2026-12-02T10:00:00Z');
+    App.progress.useStorage(fake); App.progress._resetBlock();
+    App.admin._setClock(function () { return t; });
+    var finish = function () { App.admin.logout(); App.admin._setClock(null); App.admin.useConfig(null); App.progress.useStorage(null); App.progress._resetBlock(); };
+    return testConfig(tool).then(function (cfg) {
+      App.admin.useConfig(cfg);
+      return App.admin.login(TEST_PASS);
+    }).then(function (r) {
+      ok(r.ok, 'la clave de prueba no entró: ' + JSON.stringify(r));
+      return fn(function (ms) { t += ms; });
+    }).then(function (v) { finish(); return v; }, function (e) { finish(); throw e; });
+  }
+
+  testAsync('clave: el script de Node (herramientas/crear-clave-admin.js) y el navegador calculan lo mismo', function (tool) {
+    if (!tool) return Promise.resolve();
+    return App.admin.derive(TEST_PASS, TEST_SALT, TEST_ITER).then(function (web) {
+      eq(web, tool.derive(TEST_PASS, TEST_SALT, TEST_ITER));
+      eq(tool.derive('ñandú café', TEST_SALT, 1000), tool.derive('ñandú café'.normalize('NFD'), TEST_SALT, 1000), 'acentos normalizados');
+    });
+  });
+  testAsync('clave: sin js/admin-config.js el modo admin no está disponible', function () {
+    App.admin.useConfig(null);
+    return App.admin.availability().then(function (st) {
+      eq(st, 'sin-config');
+      return App.admin.login('lo que sea');
+    }).then(function (r) { ok(!r.ok); eq(r.reason, 'sin-config'); ok(!App.admin.isActive()); });
+  });
+  testAsync('clave: correcta abre la sesión; incorrecta no', function (tool) {
+    var fake = fakeStorage({});
+    App.progress.useStorage(fake);
+    return testConfig(tool).then(function (cfg) {
+      App.admin.useConfig(cfg);
+      return App.admin.login('otra clave cualquiera');
+    }).then(function (r) {
+      ok(!r.ok); eq(r.reason, 'incorrecta'); eq(r.left, 4); ok(!App.admin.isActive());
+      return App.admin.login(TEST_PASS);
+    }).then(function (r) {
+      ok(r.ok); ok(App.admin.isActive());
+      App.admin.logout(); ok(!App.admin.isActive(), 'Salir cierra la sesión');
+      ok(App.admin.readLog().length >= 2, 'el registro anota entrar y salir');
+    }).then(function () { App.admin.useConfig(null); App.progress.useStorage(null); }, function (e) { App.admin.useConfig(null); App.progress.useStorage(null); throw e; });
+  });
+  testAsync('clave: después de 5 intentos fallidos hay que esperar (ni la correcta entra); luego se puede', function (tool) {
+    var fake = fakeStorage({});
+    var t = Date.parse('2026-12-02T10:00:00Z');
+    App.progress.useStorage(fake);
+    App.admin._setClock(function () { return t; });
+    var chain = testConfig(tool).then(function (cfg) { App.admin.useConfig(cfg); });
+    [1, 2, 3, 4, 5].forEach(function (i) {
+      chain = chain.then(function () { return App.admin.login('mal ' + i); }).then(function (r) { ok(!r.ok); if (i === 5) eq(r.reason, 'espera'); });
+    });
+    return chain.then(function () {
+      ok(App.admin.lockedFor() > 0);
+      return App.admin.login(TEST_PASS);
+    }).then(function (r) {
+      ok(!r.ok, 'durante la espera ni la clave correcta entra'); eq(r.reason, 'espera');
+      t += App.admin.LOCK_MS - 1000;
+      return App.admin.login(TEST_PASS);
+    }).then(function (r) {
+      ok(!r.ok, 'todavía falta un poco');
+      t += 2000;
+      return App.admin.login(TEST_PASS);
+    }).then(function (r) {
+      ok(r.ok, 'pasada la espera, entra');
+      ok(fake.getItem(App.admin.ATTEMPTS_KEY), 'los intentos se guardan aparte del progreso');
+    }).then(function () { App.admin.logout(); App.admin._setClock(null); App.admin.useConfig(null); App.progress.useStorage(null); },
+      function (e) { App.admin.logout(); App.admin._setClock(null); App.admin.useConfig(null); App.progress.useStorage(null); throw e; });
+  });
+  testAsync('sesión: dura 30 minutos como máximo', function (tool) {
+    return withAdmin(tool, fakeStorage({}), function (advance) {
+      ok(App.admin.isActive());
+      advance(App.admin.SESSION_MS - 1000); ok(App.admin.isActive());
+      advance(2000); ok(!App.admin.isActive(), 'se acabó');
+      ok(!App.admin.setModuleUnlocked('katakana', true).ok, 'sin sesión ya no se puede');
+    });
+  });
+  function completeCheck(tool, target, check) {
+    var fake = fakeStorage({});
+    return withAdmin(tool, fake, function () {
+      return onDay('2026-12-02', function () {
+        App.progress.replaceState(App.progress.defaults());
+        var p = App.admin.previewComplete(target);
+        ok(p.ok, p.error);
+        var before = JSON.stringify(App.progress.state);
+        eq(JSON.stringify(App.progress.state), before, 'la vista previa no cambia nada');
+        var r = App.admin.completeUntil(target);
+        ok(r.ok, r.error);
+        ok(fake.getItem(r.copy) === before, 'antes se guardó una copia');
+        var s = App.progress.state;
+        p.lessonIds.forEach(function (lid) { ok(s.lessons[lid] && s.lessons[lid].done, lid + ' terminada'); });
+        p.cards.forEach(function (cid) { ok(App.srs.isMastered(s.cards[cid]), cid + ' dominada'); ok(s.cards[cid].due > '2026-12-02', cid + ' no vence hoy'); });
+        deepEq(Object.keys(s.stamps).filter(function (k) { return p.stamps.indexOf(k) !== -1; }).sort(), p.stamps.slice().sort(), 'los sellos anunciados');
+        ok(/Completar hasta/.test(App.admin.readLog().pop().what), 'queda en el registro');
+        check(s, p);
+      });
+    });
+  }
+  testAsync('completar hasta aquí: la primera lección', function (tool) {
+    return completeCheck(tool, { type: 'lesson', id: 'escritura-1' }, function (s, p) {
+      eq(p.lessonIds.join(','), 'escritura-1'); eq(p.cards.length, 0);
+      ok(s.stamps['primer-paso'], 'sello «Primer paso»');
+      eq(App.path.moduleStatus(App.path.moduleById('hiragana')), 'abierto');
+      eq(App.path.nextLesson(), 'hira-a');
+    });
+  });
+  testAsync('completar hasta aquí: una fila de kana (か)', function (tool) {
+    return completeCheck(tool, { type: 'lesson', id: 'hira-ka' }, function (s, p) {
+      eq(p.lessonIds.join(','), 'escritura-1,hira-a,hira-ka');
+      eq(p.kana, 10);
+      ok(App.srs.isMastered(s.cards['kana:こ']) && !s.cards['kana:さ'], 'hasta こ, nada de さ');
+      eq(App.path.nextLesson(), 'hira-sa');
+      eq(App.path.moduleStatus(App.path.moduleById('katakana')), 'cerrado');
+    });
+  });
+  testAsync('completar hasta aquí: todo Hiragana abre Katakana', function (tool) {
+    return completeCheck(tool, { type: 'module', id: 'hiragana' }, function (s, p) {
+      eq(p.kana, App.path.moduleKana(App.path.moduleById('hiragana')).length);
+      eq(App.path.moduleStatus(App.path.moduleById('hiragana')), 'dominado');
+      eq(App.path.moduleStatus(App.path.moduleById('katakana')), 'abierto');
+      ok(p.opened.indexOf('katakana') !== -1, 'se anuncia que se abre Katakana: ' + p.opened.join(','));
+      ok(p.maxPerDay <= 8, 'repasos por día: ' + p.maxPerDay);
+    });
+  });
+  testAsync('completar hasta aquí: el final de la Fase 1 (Pronunciación) abre la Fase 2', function (tool) {
+    return completeCheck(tool, { type: 'module', id: 'pronunciacion' }, function (s, p) {
+      ['escritura', 'hiragana', 'katakana', 'pronunciacion'].forEach(function (id) { eq(App.path.moduleStatus(App.path.moduleById(id)), 'dominado', id); });
+      eq(App.path.moduleStatus(App.path.moduleById('gramatica')), 'abierto');
+      eq(App.path.moduleStatus(App.path.moduleById('vocabulario')), 'abierto');
+      eq(App.path.nextLesson(), 'gram-desu');
+      eq(p.kana, 224); eq(p.words, 0);
+      ok(s.stamps['primer-paso'], 'sellos de lecciones');
+      // Escalonado: 224 tarjetas, como mucho 8 por día, a lo largo de 4 semanas
+      var per = {};
+      p.cards.forEach(function (cid) { per[s.cards[cid].due] = (per[s.cards[cid].due] || 0) + 1; });
+      ok(Object.keys(per).every(function (d) { return per[d] <= 8; }), 'más de 8 en un día');
+      ok(App.dates.diffDays('2026-12-02', p.lastReview) >= 27, 'repartidos en semanas: hasta ' + p.lastReview);
+      eq(App.n5ex.dueCards().length, 0, 'hoy no aparece ningún repaso de golpe');
+    });
+  });
+  testAsync('completar hasta aquí: no toca lo que ya estaba dominado ni lo que no corresponde', function (tool) {
+    return withAdmin(tool, fakeStorage({}), function () {
+      return onDay('2026-12-02', function () {
+        var s0 = App.progress.sanitize(App.progress.migrate(copy(V4.data)));
+        App.progress.replaceState(s0);
+        var masteredBefore = Object.keys(s0.cards).filter(function (id) { return App.srs.isMastered(s0.cards[id]); });
+        ok(App.admin.completeUntil({ type: 'module', id: 'hiragana' }).ok);
+        var s = App.progress.state;
+        masteredBefore.forEach(function (id) { deepEq(s.cards[id], s0.cards[id], id + ' no se tocó'); });
+        deepEq(s.cards['vocab:sensei'], s0.cards['vocab:sensei'], 'las palabras elegidas no se tocan');
+        deepEq(s.days, s0.days, 'los días no cambian'); deepEq(s.dojo, s0.dojo, 'el Dōjō no cambia');
+      });
+    });
+  });
+  testAsync('completar hasta aquí: no cumple las metas de esta semana', function (tool) {
+    return withAdmin(tool, fakeStorage({}), function () {
+      return onDay('2026-12-02', function () {
+        var s = App.progress.defaults();
+        s.goals.current = { week: App.dates.weekStart('2026-12-02'), type: 'lecciones', target: 4, doneAt: null };
+        App.progress.replaceState(s);
+        ok(App.admin.completeUntil({ type: 'module', id: 'hiragana' }).ok);
+        App.achievements.check({ silent: true });
+        eq(App.progress.state.goals.current.doneAt, null, 'la meta sigue sin cumplir');
+        eq(App.progress.state.goals.completed, 0);
+      });
+    });
+  });
+  testAsync('abrir sin dominar: un módulo y una lección', function (tool) {
+    return withAdmin(tool, fakeStorage({}), function () {
+      App.progress.replaceState(App.progress.defaults());
+      ok(App.admin.setModuleUnlocked('katakana', true).ok);
+      eq(App.path.moduleStatus(App.path.moduleById('katakana')), 'abierto');
+      ok(App.path.isLessonOpen('kata-intro') && !App.path.isModuleMastered(App.path.moduleById('hiragana')), 'abierto, sin dominar lo anterior');
+      eq(Object.keys(App.progress.state.cards).length, 0, 'no se inventan tarjetas');
+      ok(App.admin.setModuleUnlocked('katakana', false).ok);
+      eq(App.path.moduleStatus(App.path.moduleById('katakana')), 'cerrado');
+      ok(App.admin.setLessonUnlocked('gram-no', true).ok);
+      ok(App.path.isLessonOpen('gram-no'), 'la lección'); ok(App.path.isModuleOpen(App.path.moduleById('gramatica')), 'y su módulo');
+      ok(!App.path.lessonDone('gram-desu'), 'no se marca nada como hecho');
+    });
+  });
+  testAsync('ajustar un elemento: carácter, palabra y lección', function (tool) {
+    return withAdmin(tool, fakeStorage({}), function () {
+      return onDay('2026-12-02', function () {
+        App.progress.replaceState(App.progress.defaults());
+        var s = function () { return App.progress.state; };
+        ok(App.admin.setItemStatus('kana', 'あ', 'dominado').ok); ok(App.srs.isMastered(s().cards['kana:あ'])); ok(s().cards['kana:あ'].due > '2026-12-02');
+        ok(App.admin.setItemStatus('kana', 'あ', 'aprendiendo').ok); ok(s().cards['kana:あ'] && !App.srs.isMastered(s().cards['kana:あ']));
+        ok(App.admin.setItemStatus('kana', 'あ', 'nuevo').ok); ok(!s().cards['kana:あ']);
+        ok(App.admin.setItemStatus('vocab', 'gakusei', 'dominado').ok); ok(App.srs.isMastered(s().cards['vocab:gakusei']));
+        ok(App.admin.setItemStatus('lesson', 'hira-ka', 'dominado').ok);
+        ok(s().lessons['hira-ka'].done && App.srs.isMastered(s().cards['kana:き']));
+        ok(App.admin.setItemStatus('lesson', 'hira-ka', 'aprendiendo').ok); ok(!s().lessons['hira-ka'].done && s().lessons['hira-ka'].step >= 1);
+        ok(App.admin.setItemStatus('lesson', 'hira-ka', 'nuevo').ok); ok(!s().lessons['hira-ka']);
+        ok(!App.admin.setItemStatus('kana', 'x', 'nuevo').ok, 'un carácter que no existe');
+        ok(!App.admin.setItemStatus('vocab', 'no-existe', 'nuevo').ok);
+      });
+    });
+  });
+  testAsync('reiniciar: con el modo administrador sí, y siempre deja una copia antes', function (tool) {
+    var fake = fakeStorage({});
+    return withAdmin(tool, fake, function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+      var before = JSON.stringify(App.progress.state);
+      var r = App.admin.resetProgress();
+      ok(r.ok, r.error);
+      eq(Object.keys(App.progress.state.cards).length, 0, 'reiniciado');
+      eq(fake.getItem(r.copy), before, 'copia «antes de reiniciar»');
+      ok(backupsOf(fake, 'antes-de-admin-').indexOf(before) !== -1, 'y la copia de admin');
+      ok(/Reinició/.test(App.admin.readLog().pop().what));
+    });
+  });
+  testAsync('admin: si no se puede hacer la copia, no se cambia nada', function (tool) {
+    var fake = fakeStorage({});
+    return withAdmin(tool, fake, function () {
+      App.progress.replaceState(App.progress.sanitize(App.progress.migrate(copy(V4.data))));
+      var before = fake.getItem(KEY);
+      var lessonsBefore = Object.keys(App.progress.state.lessons).length;
+      var realSet = fake.setItem;
+      fake.setItem = function (k, v) { if (k.indexOf(':respaldo-') !== -1) throw new Error('lleno'); realSet(k, v); };
+      ok(!App.admin.completeUntil({ type: 'module', id: 'hiragana' }).ok);
+      ok(!App.admin.resetProgress().ok);
+      eq(fake.getItem(KEY), before);
+      eq(Object.keys(App.progress.state.lessons).length, lessonsBefore, 'ni en memoria');
+    });
+  });
+
+  function runAsync(tool) {
+    var results = [];
+    var chain = Promise.resolve();
+    asyncTests.forEach(function (t) {
+      chain = chain.then(function () { return t.fn(tool); }).then(function () { results.push({ name: t.name, ok: true }); },
+        function (e) { results.push({ name: t.name, ok: false, error: e && e.message ? e.message : String(e) }); });
+    });
+    return chain.then(function () { return results; });
+  }
+
   // ---------------------------------------------------------------------
   function run() {
     return tests.map(function (t) {
@@ -1649,5 +2247,5 @@
     });
   }
 
-  App.tests = { run: run, count: function () { return tests.length; } };
+  App.tests = { run: run, runAsync: runAsync, count: function () { return tests.length + asyncTests.length; } };
 })(window.App = window.App || {});

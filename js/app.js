@@ -14,12 +14,14 @@
     camino: 'camino', leccion: 'leccion', repaso: 'repaso', dojo: 'dojo', libreta: 'libreta',
     mas: 'mas', progreso: 'progreso', imprimir: 'imprimir', ayuda: 'ayuda', creditos: 'creditos',
     bienvenida: 'bienvenida', 'prueba-inicial': 'pruebaInicial',
-    vocabulario: 'vocabulario', palabras: 'palabras', dialogo: 'dialogo'
+    vocabulario: 'vocabulario', palabras: 'palabras', dialogo: 'dialogo',
+    copias: 'copias', admin: 'admin'
   };
   // Pestaña de la barra de navegación que se marca en cada ruta
   var TAB_OF = { camino: 'camino', leccion: 'camino', repaso: 'camino', dojo: 'dojo',
     vocabulario: 'camino', palabras: 'camino', dialogo: 'camino',
-    libreta: 'libreta', mas: 'mas', progreso: 'mas', imprimir: 'mas', ayuda: 'mas', creditos: 'mas', 'prueba-inicial': 'mas' };
+    libreta: 'libreta', mas: 'mas', progreso: 'mas', imprimir: 'mas', ayuda: 'mas', creditos: 'mas', 'prueba-inicial': 'mas',
+    copias: 'mas', admin: 'mas' };
 
   // Direcciones de la app 1.0–1.1 (marcadores, la app instalada con
   // «#/hoy»…): llevan a su nuevo lugar en vez de dar error.
@@ -95,6 +97,8 @@
       window.addEventListener(ev, function () { lastActivity = Date.now(); }, { passive: true });
     });
     setInterval(function () {
+      // Si la app quedó abierta de un día para otro, también se hace la copia del día nuevo
+      if (App.backups) App.backups.autoDaily();
       if (document.visibilityState === 'visible' && Date.now() - lastActivity < 120000) {
         App.progress.addMinutes(0.5);
         // ¿Llegó hoy a su meta diaria? Un mensaje breve, una sola vez ese día
@@ -203,6 +207,26 @@
   }
   App.install = { canInstall: canInstall, isInstalled: isInstalled, button: installButton };
 
+  // ------------------------------------------------------------------
+  // Modo administrador (1.4.0): mientras la sesión está activa, una barra
+  // arriba lo recuerda, con el botón «Salir». La sesión dura hasta cerrar la
+  // app o 30 minutos (js/admin.js); aquí se revisa cada 15 segundos.
+  // ------------------------------------------------------------------
+  function adminBar() {
+    var exit = h('button', { type: 'button', class: 'boton chico' }, 'Salir');
+    var bar = h('div', { class: 'barra-admin no-imprimir', role: 'status', hidden: true },
+      h('strong', null, 'Modo administrador'), ' ', exit);
+    exit.addEventListener('click', function () { App.admin.logout(); });
+    document.body.insertBefore(bar, document.body.firstChild);
+    function update(active) {
+      bar.hidden = !active;
+      // Si se acaba la sesión estando en la pantalla del admin, se vuelve a pedir la clave
+      if (!active && parseHash().name === 'admin') route();
+    }
+    App.admin.onChange(update);
+    setInterval(function () { App.admin.isActive(); }, 15000);
+  }
+
   // Modo de prueba (?dev=1): una barra arriba lo recuerda siempre
   function devBar() {
     var bar = h('div', { class: 'barra-prueba no-imprimir', role: 'note' },
@@ -215,12 +239,15 @@
     // En modo de prueba se usa OTRO perfil de guardado (ver js/dev.js)
     if (App.dev && App.dev.on) App.progress.useProfile(App.dev.PROFILE);
     App.progress.load();
+    // Copia automática del día (la primera vez que se abre cada día; se guardan 7)
+    if (App.backups) App.backups.autoDaily();
     if (App.dev && App.dev.on) {
       document.body.classList.add('modo-prueba');
       devBar();
       if (!App.progress.state.settings.onboarded) { App.progress.state.settings.onboarded = true; App.progress.save(); }
     }
     App.screens.applyAppearance();
+    adminBar();
     App.voice.init();
     // Cuando cambia el estado de la voz, refrescamos el Camino para mostrar u ocultar el aviso
     var noVoice = function () { return App.voice.status() === 'sin-voz' || App.voice.status() === 'sin-soporte'; };

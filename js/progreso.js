@@ -49,9 +49,17 @@
       dailyGoalDays: [], // días en que cumplió la meta diaria (desde el formato 3)
       placement: { done: false, date: null },
       dojo: emptyDojo(), // estadísticas del Dōjō (desde el formato 2)
-      dialogs: {}       // diálogos hechos: { 'presentarse-trabajo': { first, n } } (formato 4)
+      dialogs: {},      // diálogos hechos: { 'presentarse-trabajo': { first, n } } (formato 4)
+      unlocks: emptyUnlocks(), // abiertos a mano por el administrador (formato 5)
+      reminders: { exportedAt: null, exportDismissedAt: null } // recordatorio de exportar (formato 5)
     };
   }
+
+  /**
+   * Módulos y lecciones que el ADMINISTRADOR abrió a mano (ver js/admin.js),
+   * sin marcarlos como dominados. Solo abre: no toca tarjetas ni lecciones.
+   */
+  function emptyUnlocks() { return { modules: [], lessons: [] }; }
 
   /**
    * Datos del Dōjō (práctica libre). Son SOLO estadísticas: el Dōjō nunca
@@ -224,6 +232,19 @@
         return true;
       }).sort().slice(-2000);
     }
+
+    if (isObj(raw.unlocks)) {
+      ['modules', 'lessons'].forEach(function (k) {
+        if (!Array.isArray(raw.unlocks[k])) return;
+        raw.unlocks[k].forEach(function (id) {
+          if (idOk(id) && base.unlocks[k].indexOf(id) === -1 && base.unlocks[k].length < 500) base.unlocks[k].push(id);
+        });
+      });
+    }
+    if (isObj(raw.reminders)) {
+      base.reminders.exportedAt = raw.reminders.exportedAt ? dateOr(raw.reminders.exportedAt, null) : null;
+      base.reminders.exportDismissedAt = raw.reminders.exportDismissedAt ? dateOr(raw.reminders.exportDismissedAt, null) : null;
+    }
     return base;
   }
 
@@ -285,9 +306,14 @@
    *          newWordsGoal (0 = sin meta de palabras nuevas), counters.shadow
    *          (grabaciones de shadowing, 0) y dialogs (diálogos hechos, vacío).
    *
-   * Para la próxima versión (5), añade otro "if" debajo, por ejemplo:
-   *   if (raw.formatVersion === 4) { raw.kanji = {}; raw.formatVersion = 5; }
-   * y súbele dataVersion a 5 en config.js. Las pruebas de pruebas.js
+   *   4 → 5 (app 1.4.0): modo administrador y protección del progreso. Se
+   *          añaden: unlocks (módulos y lecciones abiertos a mano por el
+   *          administrador, vacío) y reminders (cuándo exportó o descartó el
+   *          recordatorio de exportar, ambos null). Nada más cambia.
+   *
+   * Para la próxima versión (6), añade otro "if" debajo, por ejemplo:
+   *   if (raw.formatVersion === 5) { raw.kanji = {}; raw.formatVersion = 6; }
+   * y súbele dataVersion a 6 en config.js. Las pruebas de pruebas.js
    * comprueban que un progreso de ejemplo de cada versión se conserva.
    */
   function migrate(raw) {
@@ -318,6 +344,11 @@
       if (!isObj(raw.dialogs)) raw.dialogs = {};
       raw.formatVersion = 4;
     }
+    if (raw.formatVersion === 4) {
+      if (!isObj(raw.unlocks)) raw.unlocks = emptyUnlocks();
+      if (!isObj(raw.reminders)) raw.reminders = { exportedAt: null, exportDismissedAt: null };
+      raw.formatVersion = 5;
+    }
     return raw;
   }
 
@@ -332,6 +363,20 @@
   var customStorage = null;
   function storage() { return customStorage || window.localStorage; }
   function useStorage(fake) { customStorage = fake || null; }
+
+  /** Todas las claves del almacén (localStorage o el de mentira de las pruebas). */
+  function storageKeys() {
+    var st = storage();
+    var out = [];
+    try {
+      if (typeof st.length === 'number' && typeof st.key === 'function') {
+        for (var i = 0; i < st.length; i++) { var k = st.key(i); if (k !== null) out.push(k); }
+      } else if (st.data) {
+        out = Object.keys(st.data);
+      }
+    } catch (e) { /* sin acceso: lista vacía */ }
+    return out;
+  }
 
   // Perfil: el normal (el de ella) o 'prueba' (modo de prueba, ?dev=1).
   // Cada perfil usa su propia clave, así el de prueba nunca toca el real.
@@ -406,6 +451,7 @@
   }
 
   function save() {
+    if (dryRun) return; // vista previa: no se guarda nada
     if (saveBlocked) {
       storageWorks = false;
       listeners.forEach(function (fn) { try { fn(state); } catch (e) { /* nada */ } });
@@ -447,6 +493,10 @@
           state.settings.reviewCard = mine.settings.reviewCard;
           mine.dailyGoalDays.forEach(function (d) { if (state.dailyGoalDays.indexOf(d) === -1) state.dailyGoalDays.push(d); });
           state.dailyGoalDays.sort();
+        }
+        if (version < 5) {
+          state.unlocks = mine.unlocks;
+          state.reminders = mine.reminders;
         }
         if (version < 4) {
           // Lo de la Fase 2 que la pestaña vieja no conoce. Una pestaña vieja
@@ -630,35 +680,44 @@
       clean.settings.furigana = state.settings.furigana;
       clean.settings.newWordsGoal = state.settings.newWordsGoal;
     }
+    // Ni del recordatorio de exportar (formato 5): se mantiene el de este dispositivo
+    if (fromVersion < 5) clean.reminders = JSON.parse(JSON.stringify(state.reminders));
     return { ok: true, state: clean, summary: summary(clean), exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt.slice(0, 10) : null };
   }
 
-  var IMPORT_COPIES = 3; // copias «antes de importar» que se conservan
+  /**
+   * Guarda una copia NUEVA del progreso actual con la etiqueta dada y un
+   * número que no pisa ninguna otra (…:respaldo-<etiqueta>-<número>).
+   * Devuelve la clave de la copia, o null si no se pudo guardar.
+   *
+   * IMPORTANTE: estas copias NUNCA se borran desde el código (desde la 1.4.0
+   * tampoco las de «antes de importar»). Las únicas que se rotan son las
+   * copias automáticas diarias (js/copias.js).
+   */
+  function snapshot(label) {
+    var text = JSON.stringify(state);
+    // Si ya hay una copia idéntica (que no sea automática, porque esas se
+    // rotan), no se repite: así varias acciones seguidas no llenan el almacén.
+    var pre = backupKey('');
+    var same = storageKeys().filter(function (k) {
+      if (k.indexOf(pre) !== 0 || k.indexOf(pre + 'auto-') === 0) return false;
+      try { return storage().getItem(k) === text; } catch (e) { return false; }
+    })[0];
+    if (same) return same;
+    var stamp = Date.now();
+    try { while (storage().getItem(backupKey(label + '-' + stamp)) !== null) stamp += 1; } catch (e) { return null; }
+    return backupOriginal(text, label + '-' + stamp) ? backupKey(label + '-' + stamp) : null;
+  }
 
   /**
-   * Reemplaza el progreso (importar). Antes, lo que había queda en una copia
-   * NUEVA con fecha (…:respaldo-antes-de-importar-<número>); se conservan las
-   * 3 últimas, así importar dos veces seguidas no borra el progreso original.
+   * Reemplaza el progreso (importar, restaurar una copia…). Antes, lo que
+   * había queda en una copia nueva (…:respaldo-<label>-<número>, por defecto
+   * «antes-de-importar»), que no se borra nunca.
    * Devuelve true si quedó guardado; false si no se pudo (no se cambia nada).
    */
-  function replaceState(newState) {
+  function replaceState(newState, label) {
     if (saveBlocked) return false;
-    var before = JSON.stringify(state);
-    var stamp = Date.now();
-    try { while (storage().getItem(backupKey('antes-de-importar-' + stamp)) !== null) stamp += 1; } catch (e) { return false; }
-    if (!backupOriginal(before, 'antes-de-importar-' + stamp)) return false;
-    try {
-      var prefix = backupKey('antes-de-importar-');
-      var keys = [];
-      var st = storage();
-      var n = typeof st.length === 'number' ? st.length : (st.data ? Object.keys(st.data).length : 0);
-      for (var i = 0; i < n; i++) {
-        var k = st.key ? st.key(i) : Object.keys(st.data)[i];
-        if (k && k.indexOf(prefix) === 0) keys.push(k);
-      }
-      keys.sort(function (a, b) { return +a.slice(prefix.length) - +b.slice(prefix.length); });
-      keys.slice(0, Math.max(0, keys.length - IMPORT_COPIES)).forEach(function (k) { st.removeItem(k); });
-    } catch (e) { /* limpiar copias viejas no es imprescindible */ }
+    if (!snapshot(label || 'antes-de-importar')) return false;
     // Primero se intenta guardar lo nuevo; solo si se guardó, se usa. Así, si
     // el almacenamiento está lleno, de verdad no cambia nada (ni en memoria).
     var next = sanitize(newState);
@@ -672,8 +731,39 @@
     return storageWorks;
   }
 
+  /**
+   * Reiniciar el progreso. Desde la 1.4.0 SOLO lo puede hacer el modo
+   * administrador (o el perfil del modo de prueba, ?dev=1). Antes de borrar,
+   * SIEMPRE se guarda una copia (…:respaldo-antes-de-reiniciar-<número>), que
+   * no se borra nunca. Si la copia no se puede hacer, no se reinicia.
+   * Devuelve la clave de la copia (o true en el perfil de prueba), o false.
+   */
   function resetAll() {
+    var isTestProfile = profile === 'prueba';
+    if (!isTestProfile && !(App.admin && App.admin.isActive())) return false;
+    if (saveBlocked) return false;
+    var copyKey = isTestProfile ? true : snapshot('antes-de-reiniciar');
+    if (!copyKey) return false;
     state = defaults();
+    save();
+    return copyKey;
+  }
+
+  /**
+   * Para vistas previas (modo administrador): ejecuta fn con OTRO estado en
+   * memoria, sin guardar nada, y deja todo como estaba.
+   */
+  var dryRun = false;
+  function withState(tempState, fn) {
+    var real = state, wasDry = dryRun;
+    state = tempState;
+    dryRun = true;
+    try { return fn(); } finally { state = real; dryRun = wasDry; }
+  }
+
+  /** Anota que exportó hoy (para el recordatorio mensual). */
+  function markExported() {
+    state.reminders.exportedAt = today();
     save();
   }
 
@@ -694,6 +784,12 @@
     get saveBlocked() { return saveBlocked; },
     externalChange: externalChange,
     _resetBlock: function () { saveBlocked = null; storageWorks = true; }, // solo para las pruebas
+    storage: storage,
+    storageKeys: storageKeys,
+    snapshot: snapshot,
+    withState: withState,
+    markExported: markExported,
+    emptyUnlocks: emptyUnlocks,
     dayEntry: dayEntry,
     recordAnswer: recordAnswer,
     recordActivity: recordActivity,

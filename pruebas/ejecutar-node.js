@@ -20,10 +20,11 @@ var files = [
   'js/datos/sellos.js', 'js/datos/dojo-temas.js',
   'js/datos/n5-situaciones.js', 'js/datos/n5-palabras.js', 'js/datos/n5-gramatica.js',
   'js/datos/n5-dialogos.js', 'js/datos/dojo-temas-n5.js',
-  'js/kana.js', 'js/n5.js', 'js/progreso.js', 'js/avance.js', 'js/logros.js', 'js/ejercicios.js', 'js/motor.js',
-  'js/n5-ejercicios.js', 'js/dojo.js', 'js/dialogos.js',
+  'js/kana.js', 'js/n5.js', 'js/progreso.js', 'js/avance.js', 'js/copias.js', 'js/logros.js', 'js/ejercicios.js', 'js/motor.js',
+  'js/n5-ejercicios.js', 'js/dojo.js', 'js/dialogos.js', 'js/admin.js',
   'js/pantallas/leccion.js', 'js/pantallas/practicar.js',
   'pruebas/progreso-v1-ejemplo.js', 'pruebas/progreso-v2-ejemplo.js', 'pruebas/progreso-v3-ejemplo.js',
+  'pruebas/progreso-v4-ejemplo.js',
   'pruebas/jmdict-n5.js',
   'pruebas/pruebas.js'
 ];
@@ -31,6 +32,12 @@ var files = [
 var context = {};
 context.window = context;
 context.self = context;
+// Lo que el navegador tiene y el contexto de Node no: Web Crypto (para la
+// clave del modo administrador), TextEncoder y base64.
+context.crypto = require('crypto').webcrypto;
+context.TextEncoder = TextEncoder;
+context.atob = atob;
+context.btoa = btoa;
 vm.createContext(context);
 files.forEach(function (file) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
@@ -47,7 +54,7 @@ var results = context.App.tests.run();
   html.replace(/(?:src|href)="([^"#:]+)"/g, function (_, ref) { refs.push(ref); });
   var missing = refs.filter(function (r) { return sw.indexOf("'" + r + "'") === -1; });
   var notFound = [];
-  sw.replace(/^\s*'([^']+)',?$/gm, function (_, ref) {
+  sw.match(/var ASSETS = \[([\s\S]*?)\];/)[1].replace(/^\s*'([^']+)',?$/gm, function (_, ref) {
     if (ref !== './' && !fs.existsSync(path.join(root, ref))) notFound.push(ref);
   });
   results.push(missing.length || notFound.length
@@ -63,7 +70,7 @@ var results = context.App.tests.run();
 })();
 // El progreso de ejemplo existe en .json (para abrirlo o importarlo a mano)
 // y en .js (para las pruebas del navegador): los dos deben ser idénticos.
-[['v1', 'progressV1'], ['v2', 'progressV2'], ['v3', 'progressV3']].forEach(function (pair) {
+[['v1', 'progressV1'], ['v2', 'progressV2'], ['v3', 'progressV3'], ['v4', 'progressV4']].forEach(function (pair) {
   var json = JSON.parse(fs.readFileSync(path.join(root, 'pruebas/progreso-' + pair[0] + '-ejemplo.json'), 'utf8'));
   var same = JSON.stringify(json) === JSON.stringify(context.App.testFixtures[pair[1]]);
   results.push({ name: 'pruebas: el progreso de ejemplo ' + pair[0] + ' .json y .js coinciden', ok: same, error: 'progreso-' + pair[0] + '-ejemplo.json y .js son distintos' });
@@ -142,9 +149,81 @@ var results = context.App.tests.run();
   results.push({ name: 'instalación: manifest y service worker cumplen lo que pide Chrome', ok: !errors.length, error: errors.join(' · ') });
 })();
 
-var failed = results.filter(function (r) { return !r.ok; });
-results.forEach(function (r) {
-  console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : '\n      → ' + r.error));
+// El script de la clave calcula lo mismo que el navegador (mismo PBKDF2)
+(function () {
+  var tool = require(path.join(root, 'herramientas/crear-clave-admin.js'));
+  results.push({ name: 'clave admin: el script usa 600 000 iteraciones y escribe solo sal y hash', ok: tool.ITERATIONS >= 600000 &&
+    !/clave|password/i.test(tool.configText('c2FsdA==', 'aGFzaA==', 1).replace(/^ \*.*$/gm, '')), error: 'revisa crear-clave-admin.js' });
+})();
+
+// Copias de seguridad: NINGÚN código borra copias que no sean automáticas.
+// Se revisan todos los .js de la app: las únicas formas de borrar del almacén
+// (removeItem / clear) permitidas son las de esta lista, y cada una se revisa.
+(function () {
+  var allowed = {
+    'js/progreso.js': [/storage\(\)\.removeItem\(k\);/],                 // canUseStorage: la clave «:prueba-escritura»
+    'js/copias.js': [/App\.progress\.storage\(\)\.removeItem\(k\);/]  // rotateAuto: solo copias «auto-…»
+  };
+  var problems = [];
+  (function walk(dir) {
+    fs.readdirSync(path.join(root, dir)).forEach(function (f) {
+      var rel = dir + '/' + f;
+      if (fs.statSync(path.join(root, rel)).isDirectory()) { walk(rel); return; }
+      if (!/\.js$/.test(f)) return;
+      fs.readFileSync(path.join(root, rel), 'utf8').split('\n').forEach(function (line, i) {
+        if (!/removeItem\(|\.clear\(\)|localStorage\s*=/.test(line) || /^\s*(\/\/|\*)/.test(line)) return;
+        var ok = (allowed[rel] || []).some(function (re) { return re.test(line); });
+        if (!ok) problems.push(rel + ':' + (i + 1) + ' ' + line.trim());
+      });
+    });
+  })('js');
+  var prog = fs.readFileSync(path.join(root, 'js/progreso.js'), 'utf8');
+  if (!/var k = key\(\) \+ ':prueba-escritura';\s*storage\(\)\.setItem\(k, '1'\);\s*storage\(\)\.removeItem\(k\);/.test(prog)) problems.push('progreso.js: el único removeItem debe ser el de «:prueba-escritura»');
+  var cop = fs.readFileSync(path.join(root, 'js/copias.js'), 'utf8');
+  var rot = cop.match(/function rotateAuto\(\) \{([\s\S]*?)\n  \}/);
+  if (!rot || !/if \(k\.indexOf\(pre\) !== 0\) return;/.test(rot[1]) || !/var pre = prefix\(\) \+ AUTO;/.test(rot[1])) problems.push('copias.js: rotateAuto debe borrar solo claves «auto-»');
+  results.push({ name: 'copias: ningún código borra copias que no sean automáticas (revisión de todos los archivos)', ok: !problems.length, error: problems.join(' · ') });
+})();
+
+// Modo administrador: la clave no está en el repositorio y no se entra sin ella
+(function () {
+  var problems = [];
+  var html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  if (/admin-config/.test(html)) problems.push('index.html no debe cargar admin-config.js (se carga solo al pedir la clave)');
+  var cfgPath = path.join(root, 'js/admin-config.js');
+  if (fs.existsSync(cfgPath)) {
+    var ctx = { self: {} };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(cfgPath, 'utf8'), ctx);
+    var keys = Object.keys(ctx.self.APP_ADMIN || {}).sort().join(',');
+    if (keys !== 'algorithm,hash,iterations,salt') problems.push('admin-config.js solo puede tener algorithm, iterations, salt y hash (tiene: ' + keys + ')');
+    if ((ctx.self.APP_ADMIN || {}).iterations < 600000) problems.push('admin-config.js: pocas iteraciones');
+  }
+  var screen = fs.readFileSync(path.join(root, 'js/pantallas/admin.js'), 'utf8');
+  if (!/function render\(container\) \{\s*if \(!A\(\)\.isActive\(\)\) \{ loginScreen\(container\); return; \}/.test(screen)) problems.push('la pantalla #/admin debe pedir la clave si no hay sesión');
+  var mas = fs.readFileSync(path.join(root, 'js/pantallas/ajustes.js'), 'utf8');
+  if (/Borrar todo el progreso/.test(mas)) problems.push('Más no debe tener «Borrar todo el progreso»');
+  // resetAll solo se llama desde el admin (y desde el perfil del modo de prueba)
+  (function walk(dir) {
+    fs.readdirSync(path.join(root, dir)).forEach(function (f) {
+      var rel = dir + '/' + f;
+      if (fs.statSync(path.join(root, rel)).isDirectory()) { walk(rel); return; }
+      if (!/\.js$/.test(f) || rel === 'js/progreso.js') return;
+      var text = fs.readFileSync(path.join(root, rel), 'utf8');
+      var n = (text.match(/resetAll\(\)/g) || []).length;
+      if (n && rel !== 'js/admin.js' && !(rel === 'js/pantallas/ajustes.js' && n === 1 && /function devPanel\(\) \{[\s\S]*resetAll\(\)/.test(text))) problems.push(rel + ' llama a resetAll()');
+    });
+  })('js');
+  results.push({ name: 'admin: la clave no está en el repositorio (solo sal y hash) y no se entra ni se reinicia sin ella', ok: !problems.length, error: problems.join(' · ') });
+})();
+
+// Las pruebas que esperan (clave del administrador con Web Crypto)
+context.App.tests.runAsync(require(path.join(root, 'herramientas/crear-clave-admin.js'))).then(function (more) {
+  results = results.concat(more);
+  var failed = results.filter(function (r) { return !r.ok; });
+  results.forEach(function (r) {
+    console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : '\n      → ' + r.error));
+  });
+  console.log('\n' + (results.length - failed.length) + ' de ' + results.length + ' pruebas pasaron.');
+  process.exit(failed.length ? 1 : 0);
 });
-console.log('\n' + (results.length - failed.length) + ' de ' + results.length + ' pruebas pasaron.');
-process.exit(failed.length ? 1 : 0);

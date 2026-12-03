@@ -17,7 +17,7 @@
     // Versión de la app. SÚBELA cada vez que publiques cambios (por ejemplo
     // de '1.0.0' a '1.0.1'): el service worker la usa para saber que hay
     // archivos nuevos y la app le avisa a tu hermana para que actualice.
-    version: '1.3.0',
+    version: '1.4.0',
 
     // Versión del FORMATO del progreso guardado. Solo se sube cuando cambia la
     // forma de los datos guardados (y entonces hay que escribir una migración
@@ -26,7 +26,8 @@
     //   2 = app 1.1.0 (se añaden las estadísticas del Dōjō)
     //   3 = app 1.2.0 (meta diaria como preferencia y tarjeta de repaso)
     //   4 = app 1.3.0 (Fase 2A: furigana, palabras nuevas por día, shadowing y diálogos)
-    dataVersion: 4,
+    //   5 = app 1.4.0 (desbloqueos hechos por el administrador y recordatorio de exportar)
+    dataVersion: 5,
 
     // Clave con la que se guarda el progreso en el navegador (localStorage).
     storageKey: 'nihongo-no-michi:progreso',

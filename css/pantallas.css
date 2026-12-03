@@ -333,3 +333,25 @@ input[type="file"].sr-only:focus-visible + label { outline: 3px solid var(--indi
 .porque { margin-top: .75rem; padding: .6rem .8rem; background: var(--arena); border-radius: var(--radio); }
 .palabras-antes .palabra-cabeza { padding: .2rem 0; }
 .modo-prueba { border-color: var(--indigo); }
+
+/* ---------------- 1.4.0: espera de un módulo, copias y modo administrador ---------------- */
+.espera-modulo { background: var(--papel-3); border-radius: var(--radio); padding: .6rem .9rem; margin: .6rem 0; }
+.espera-modulo p { margin: .35rem 0; }
+.recordatorio-exportar p { margin-top: 0; }
+.lista-copias { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.copia { background: var(--papel-2); border: 1px solid var(--linea); border-radius: var(--radio); padding: .75rem 1rem; }
+.copia p { margin: .2rem 0; }
+.copia .boton { margin-top: .4rem; }
+.version { cursor: default; user-select: none; -webkit-user-select: none; }
+.barra-admin {
+  position: sticky; top: 0; z-index: 35; display: flex; align-items: center; justify-content: center; gap: .75rem;
+  background: var(--ciruela); color: var(--papel-2); font-size: .9rem; padding: .35rem .75rem;
+}
+.barra-admin[hidden] { display: none; }
+.barra-admin .boton { min-height: 36px; }
+.admin .tarjeta { margin: 1rem 0; }
+.admin select { max-width: 100%; }
+.resumen-admin { padding-left: 1.2rem; margin: .5rem 0 1rem; }
+.resumen-admin li { margin: .25rem 0; }
+.registro-admin { list-style: none; padding: 0; font-size: .9rem; }
+.registro-admin li { padding: .35rem 0; border-bottom: 1px solid var(--linea); }

@@ -11,6 +11,7 @@
     { id: 'como', title: 'Cómo funciona la app', body: [
       ['p', 'La app tiene cuatro secciones: Camino, Dōjō, Libreta y Más. Abre siempre en el Camino.'],
       ['p', 'En el Camino están las lecciones en orden. Cada etapa se abre cuando la anterior queda firme.'],
+      ['p', 'En Hiragana y Katakana, al terminar las lecciones, el siguiente módulo se abre cuando dominas casi todos sus caracteres (el 90 %). Eso toma unos días, porque un carácter se domina acertándolo en días distintos. Mientras tanto, el Camino te dice cuántos llevas, desde qué día se puede abrir lo siguiente y tiene un botón «Repasar…» con los caracteres que tocan: puedes usarlo las veces que quieras.'],
       ['p', 'Al terminar Pronunciación se abren Vocabulario y Gramática. El vocabulario es libre (tú eliges); la gramática va en orden.'],
       ['p', 'Para practicar, vuelve a la lección que quieras y toca «Practicar» (aparece en las lecciones que ya hiciste o empezaste). Ahí están los ejercicios de esa lección, la escritura a mano, una mini prueba y, cuando ya puedes leerlas, palabras y dictado. Todo eso cuenta para tu repaso.'],
       ['p', 'En el Hiragana y el Katakana también hay una «Práctica variada» de todo el módulo, que empieza por lo que más te cuesta.'],
@@ -23,6 +24,16 @@
       ['p', 'Las palabras que eliges aprender y las lecciones de gramática también entran al repaso. Una palabra queda «dominada» igual que un carácter: cuando la aciertas en días distintos.'],
       ['p', 'Cuando hay cosas listas para repasar (caracteres, palabras o gramática), arriba del Camino aparece una tarjeta pequeña con el botón «Repasar». Una tanda es suficiente; lo que quede vuelve otro día.'],
       ['p', 'Si prefieres no verla, quítala en Más → Ajustes («Mostrar en el Camino cuándo hay cosas para repasar»). Lo que practiques sigue contando para el repaso.']
+    ] },
+    { id: 'copias', title: 'Tu progreso: copias y cómo no perderlo', body: [
+      ['p', 'Tu progreso se guarda en este dispositivo, dentro del navegador (o de la app instalada). No se sube a internet.'],
+      ['h3', 'Importante'],
+      ['p', 'Si desinstalas la app, o borras los datos del navegador (o «borrar datos» / «borrar almacenamiento» de Chrome en Ajustes del celular), tu progreso se borra para siempre, salvo que lo hayas exportado a un archivo antes.'],
+      ['p', 'Por eso, de vez en cuando, ve a Más → «Pasar el progreso a otro dispositivo» → «Exportar progreso» y guarda el archivo en un lugar seguro (por ejemplo en Drive o enviándotelo por correo). Una vez al mes la app te lo recuerda; puedes tocar «Ahora no».'],
+      ['h3', 'Copias automáticas'],
+      ['p', 'Además, la app guarda sola una copia de tu progreso cada día que la abres (se conservan las 7 más recientes) y antes de cambios importantes, como importar un archivo. Las ves en Más → «Copias de seguridad», con su fecha y un resumen, y puedes volver a cualquiera con «Restaurar» (antes se guarda lo que tienes ahora, así que se puede deshacer).'],
+      ['p', 'Ojo: esas copias viven en el mismo navegador, así que también se borran si desinstalas la app o borras sus datos. La única copia que sobrevive a eso es el archivo exportado.'],
+      ['p', 'Si algo raro pasa con tu progreso, no lo borres ni desinstales la app: pide ayuda primero. Casi siempre se puede recuperar.']
     ] },
     { id: 'meta', title: 'La meta diaria', body: [
       ['p', 'Es una preferencia: en Más → Ajustes → «Mi meta diaria» eliges los minutos o «Sin meta diaria».'],

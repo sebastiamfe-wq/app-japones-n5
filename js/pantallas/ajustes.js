@@ -1,6 +1,10 @@
 /*
  * ajustes.js — Pantalla "Más" (#/mas): ajustes, y la pantalla para pasar el
  * progreso entre dispositivos (#/progreso).
+ *
+ * Desde la 1.4.0 aquí NO se puede borrar el progreso (solo en el modo
+ * administrador, que guarda antes una copia). La entrada al modo
+ * administrador está escondida: tocar 5 veces el número de versión.
  */
 (function (App) {
   'use strict';
@@ -34,6 +38,7 @@
       h('h1', { tabindex: '-1' }, 'Más'),
       h('nav', { class: 'lista-enlaces', 'aria-label': 'Otras secciones' },
         h('a', { href: '#/progreso' }, 'Pasar el progreso a otro dispositivo'),
+        h('a', { href: '#/copias' }, 'Copias de seguridad'),
         h('a', { href: '#/imprimir' }, 'Hojas para imprimir'),
         !s.placement.done ? h('a', { href: '#/prueba-inicial' }, 'Prueba inicial de hiragana') : null,
         h('a', { href: '#/ayuda/instalar' }, 'Cómo instalar la app'),
@@ -119,22 +124,7 @@
         status === 'buscando' ? 'Buscando una voz japonesa…' : 'No se encontró una voz japonesa. ',
         status === 'sin-voz' || status === 'sin-soporte' ? h('a', { href: '#/ayuda/audio' }, 'Cómo instalarla') : null)));
 
-    // Zona delicada
-    var reset = h('button', { type: 'button', class: 'boton discreto' }, 'Borrar todo el progreso de este dispositivo');
-    reset.addEventListener('click', function () {
-      App.ui.confirmDialog({
-        title: '¿Borrar todo el progreso?',
-        text: 'Se borran lecciones, repasos, sellos y estadísticas de este dispositivo. No se puede deshacer. Si quieres guardarlo, primero expórtalo desde «Pasar el progreso a otro dispositivo».',
-        yes: 'Sí, borrar todo', no: 'No, mejor no'
-      }).then(function (yes) {
-        if (!yes) return;
-        App.progress.resetAll();
-        location.hash = '#/bienvenida';
-        location.reload();
-      });
-    });
-    page.appendChild(h('div', { class: 'zona-borrar' }, reset));
-    page.appendChild(h('p', { class: 'version' }, window.APP_CONFIG.name + ' · versión ' + window.APP_CONFIG.version));
+    page.appendChild(versionLine());
     if (App.dev && App.dev.on) page.appendChild(devPanel());
     if (App.progress.saveBlocked === 'version-nueva') {
       page.appendChild(h('p', { class: 'nota-suave' }, 'Tu progreso viene de una versión más nueva de la app. Para no estropearlo, esta versión no guarda cambios: cierra y vuelve a abrir la app para actualizarla.'));
@@ -153,6 +143,22 @@
       wordsSelect.scrollIntoView({ block: 'center' });
       wordsSelect.focus({ preventScroll: true });
     }
+  }
+
+  /**
+   * El número de versión. Tocarlo 5 veces seguidas (con menos de 1,5 s entre
+   * toques) lleva al modo administrador, que pide la clave (#/admin).
+   */
+  function versionLine() {
+    var taps = 0, last = 0;
+    var line = h('p', { class: 'version' }, window.APP_CONFIG.name + ' · versión ' + window.APP_CONFIG.version);
+    line.addEventListener('click', function () {
+      var t = Date.now();
+      taps = t - last < 1500 ? taps + 1 : 1;
+      last = t;
+      if (taps >= 5) { taps = 0; location.hash = '#/admin'; }
+    });
+    return line;
   }
 
   // Modo de prueba (?dev=1): solo para quien mantiene la app
@@ -177,10 +183,10 @@
   // ------------------------------------------------------------------
   // Exportar e importar
   // ------------------------------------------------------------------
-  function summaryTable(current, incoming) {
+  function summaryTable(current, incoming, incomingTitle) {
     function row(label, a, b) { return h('tr', null, h('th', { scope: 'row' }, label), h('td', null, String(a)), h('td', null, String(b))); }
     return h('table', { class: 'comparacion' },
-      h('thead', null, h('tr', null, h('th', null, ''), h('th', { scope: 'col' }, 'En este dispositivo'), h('th', { scope: 'col' }, 'En el archivo'))),
+      h('thead', null, h('tr', null, h('th', null, ''), h('th', { scope: 'col' }, 'En este dispositivo'), h('th', { scope: 'col' }, incomingTitle || 'En el archivo'))),
       h('tbody', null,
         row('Días de estudio', current.daysStudied, incoming.daysStudied),
         row('Caracteres dominados', current.mastered, incoming.mastered),
@@ -219,6 +225,7 @@
         document.body.appendChild(a);
         a.click();
         setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+        App.progress.markExported();
         App.ui.toast('Archivo listo: ' + App.progress.exportFileName());
       } catch (e) {
         App.ui.toast('No se pudo crear el archivo en este navegador.');
@@ -252,6 +259,7 @@
             result.appendChild(h('p', { class: 'nota-suave' }, 'No se pudo guardar en este navegador (puede que el almacenamiento esté lleno). No se cambió nada: tu progreso sigue como estaba.'));
             return;
           }
+          if (App.admin) App.admin.note('Importó un progreso desde un archivo');
           App.ui.toast('¡Progreso importado!');
           location.hash = '#/camino';
           location.reload();
@@ -269,4 +277,5 @@
   App.screens.mas = settingsScreen;
   App.screens.progreso = transferScreen;
   App.screens.applyAppearance = applyAppearance;
+  App.screens.summaryTable = summaryTable;
 })(window.App = window.App || {});

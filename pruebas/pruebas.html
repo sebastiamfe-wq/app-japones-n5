@@ -44,24 +44,30 @@
   <script src="../js/n5.js"></script>
   <script src="../js/progreso.js"></script>
   <script src="../js/avance.js"></script>
+  <script src="../js/copias.js"></script>
   <script src="../js/logros.js"></script>
   <script src="../js/ejercicios.js"></script>
   <script src="../js/motor.js"></script>
   <script src="../js/n5-ejercicios.js"></script>
   <script src="../js/dojo.js"></script>
   <script src="../js/dialogos.js"></script>
+  <script src="../js/admin.js"></script>
   <script src="../js/pantallas/leccion.js"></script>
   <script src="../js/pantallas/practicar.js"></script>
   <script src="progreso-v1-ejemplo.js"></script>
   <script src="progreso-v2-ejemplo.js"></script>
   <script src="progreso-v3-ejemplo.js"></script>
+  <script src="progreso-v4-ejemplo.js"></script>
   <script src="jmdict-n5.js"></script>
   <script src="pruebas.js"></script>
   <script>
     // Mostramos los resultados (con textContent, nunca innerHTML)
-    var results = App.tests.run();
     var list = document.getElementById('lista');
     var failed = 0;
+    var results = App.tests.run();
+    // Algunas pruebas esperan (la clave del modo administrador usa Web Crypto)
+    App.tests.runAsync(null).then(function (more) {
+    results = results.concat(more);
     results.forEach(function (r) {
       var li = document.createElement('li');
       li.className = r.ok ? 'ok' : 'no';
@@ -77,6 +83,7 @@
     });
     document.getElementById('resumen').textContent =
       (results.length - failed) + ' de ' + results.length + ' pruebas pasaron.' + (failed ? '' : ' ¡Todo en orden!');
+    });
   </script>
 </body>
 </html>

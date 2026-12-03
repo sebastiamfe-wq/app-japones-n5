@@ -199,10 +199,12 @@
   function check(options) {
     var s = App.progress.state;
     var fresh = [];
-    var goalJustDone = checkGoal();
+    // stampsOnly (modo administrador): solo los sellos, sin tocar las metas
+    var stampsOnly = !!(options && options.stampsOnly);
+    var goalJustDone = !stampsOnly && checkGoal();
     // La meta diaria solo se revisa cuando se puede avisar (no en silencio),
     // para que el mensaje del día no se pierda
-    var dailyJustDone = !(options && options.silent) && checkDailyGoal();
+    var dailyJustDone = !stampsOnly && !(options && options.silent) && checkDailyGoal();
     App.data.stamps.forEach(function (stamp) {
       if (s.stamps[stamp.id]) return;
       if (conditionMet(stamp.when)) {

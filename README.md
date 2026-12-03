@@ -5,6 +5,7 @@ Fase 1: escritura japonesa, hiragana, katakana y pronunciación.
 Versión 1.1: el **Dōjō** (道場), práctica libre por temas, aparte del camino.
 Versión 1.2: cuatro pestañas (Camino, Dōjō, Libreta, Más), «Practicar» en cada lección, repaso discreto, meta diaria opcional e instalación como app en Android.
 Versión 1.3 (Fase 2A): vocabulario por situaciones con furigana, gramática en orden, diálogos con juego de roles, shadowing con grabación (que no se guarda), temas de partículas en el Dōjō y un modo de prueba (`?dev=1`).
+Versión 1.4: arreglo del bloqueo al terminar Hiragana, modo administrador escondido (para reconstruir el progreso), copias de seguridad automáticas con pantalla para restaurarlas y recordatorio mensual de exportar.
 
 - Funciona abriendo `index.html` con doble clic, o publicada (GitHub Pages) como app instalable que funciona sin internet.
 - HTML, CSS y JavaScript puro, sin librerías ni CDNs.

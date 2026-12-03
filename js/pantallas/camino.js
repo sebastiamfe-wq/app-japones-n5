@@ -69,6 +69,55 @@
       h('p', null, h('a', { href: '#/vocabulario', class: 'enlace' }, 'Ver todas las situaciones'))));
   }
 
+  /**
+   * Un módulo con todas sus lecciones hechas que espera a que se dominen sus
+   * caracteres (1.4.0). Antes solo decía «0 de 104 dominados» durante días y
+   * parecía atascado: ahora dice cómo va, desde cuándo se puede abrir lo
+   * siguiente si repasa lo que toque, y ofrece ese repaso (sin insistir).
+   */
+  function waitingBlock(m) {
+    var est = App.path.openEstimate(m);
+    var after = App.path.modulesAfter(m);
+    var next = after.map(function (x) { return x.title; }).join(' y ') || 'lo siguiente';
+    var alreadyOpen = after.length > 0 && after.every(App.path.isModuleOpen);
+    var box = h('div', { class: 'espera-modulo' });
+    box.appendChild(h('p', null, 'Ya terminaste todas las lecciones. ' + (alreadyOpen ? m.title + ' queda dominado' : next + ' se abre') + ' cuando domines ' + est.needed + ' de los ' + est.total +
+      ' caracteres (un carácter queda dominado cuando lo aciertas en días distintos, cuando le toca repasarlo).'));
+    if (est.settling > 0) {
+      box.appendChild(h('p', { class: 'pista' }, est.settling + (est.settling === 1 ? ' carácter ya lo acertaste' : ' caracteres ya los acertaste') + ' en dos días o más: van bien encaminados.'));
+    }
+    if (est.date && est.date !== '9999-12-31' && est.date > App.dates.today()) {
+      box.appendChild(h('p', { class: 'pista' }, 'Si repasas lo que vaya tocando, ' + (alreadyOpen ? m.title + ' puede quedar dominado' : next + ' se puede abrir') + ' desde el ' + App.dates.pretty(est.date) + '.'));
+    }
+    var due = App.practice.unlockReviewIds(m).length;
+    if (due > 0) {
+      box.appendChild(h('p', null, h('a', { href: '#/repaso/abrir/' + m.id, class: 'boton chico' },
+        'Repasar ' + m.title + ' (' + (due > App.practice.REVIEW_BATCH ? 'una tanda de ' + App.practice.REVIEW_BATCH : due + (due === 1 ? ' listo' : ' listos')) + ')')));
+    } else {
+      box.appendChild(h('p', { class: 'pista' }, 'Por hoy ya repasaste todo lo de ' + m.title + '. Lo demás vuelve en los próximos días.'));
+    }
+    return box;
+  }
+
+  /**
+   * Recordatorio amable de exportar (1.4.0): una vez al mes, si hay progreso.
+   * Se descarta con «Ahora no» y vuelve al mes siguiente.
+   */
+  function exportReminder() {
+    var s = App.progress.state;
+    if (!App.backups || App.progress.saveBlocked || !App.backups.reminderDue(s, App.dates.today())) return null;
+    var later = h('button', { type: 'button', class: 'boton chico discreto' }, 'Ahora no');
+    var box = h('div', { class: 'nota-suave recordatorio-exportar' },
+      h('p', null, 'Un consejo para cuidar tu progreso: guarda una copia en un archivo de vez en cuando. Si algún día se borran los datos del navegador, con ese archivo lo recuperas todo.'),
+      h('div', { class: 'acciones izquierda' }, h('a', { href: '#/progreso', class: 'boton chico' }, 'Exportar progreso'), later));
+    later.addEventListener('click', function () {
+      s.reminders.exportDismissedAt = App.dates.today();
+      App.progress.save();
+      box.remove();
+    });
+    return box;
+  }
+
   function render(container) {
     App.achievements.check({ silent: true });
     var page = h('div', { class: 'pantalla camino' });
@@ -88,6 +137,8 @@
         h('a', { href: '#/ayuda/audio' }, 'Cómo instalar la voz japonesa')));
     }
     romajiTips(page);
+    var reminder = exportReminder();
+    if (reminder) page.appendChild(reminder);
 
     var nextId = App.path.nextLesson();
     var list = h('ol', { class: 'mapa' });
@@ -125,7 +176,7 @@
         }
         info.appendChild(h('p', { class: 'pista' }, line));
         if (status === 'abierto' && done === m.lessons.length && m.mastery !== 'lessons') {
-          info.appendChild(h('p', { class: 'pista' }, 'Ya terminaste todas las lecciones. El repaso de los próximos días irá asentando los caracteres; un carácter queda dominado cuando lo aciertas en días distintos.'));
+          info.appendChild(waitingBlock(m));
         }
         // Práctica variada de todo el módulo (lo que más cuesta primero); cuenta para el repaso
         if (App.practice.mixModule(m)) {
@@ -163,4 +214,5 @@
   }
 
   App.screens.camino = render;
+  App.screens.caminoParts = { exportReminder: exportReminder, waitingBlock: waitingBlock };
 })(window.App = window.App || {});

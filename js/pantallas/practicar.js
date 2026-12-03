@@ -7,6 +7,10 @@
  *   #/repaso                          una tanda del repaso espaciado
  *   #/repaso/modulo/<id>              práctica variada de todo un módulo
  *                                     (lo que más cuesta primero)
+ *   #/repaso/abrir/<id>               (1.4.0) repasar los caracteres de un
+ *                                     módulo que espera a que se dominen, para
+ *                                     abrir el siguiente. Siempre disponible
+ *                                     mientras haya algo que toque (ver abajo).
  *
  * Desde la app 1.2.0 esto reemplaza a las pestañas «Hoy te toca» y
  * «Practicar»: ella practica volviendo a la lección que elija, y el repaso se
@@ -312,8 +316,51 @@
     });
   }
 
+  /**
+   * Caracteres de un módulo que tocan hoy (los más atrasados primero).
+   *
+   * Esto arregla el bloqueo de la 1.3.0: el siguiente módulo se abre al
+   * dominar el 90 % de los caracteres, y un carácter se domina acertándolo en
+   * días distintos cuando le TOCA. Pero la tarjeta de repaso del Camino da una
+   * sola tanda de 20 y se esconde, así que con 104 caracteres de hiragana
+   * pasaban 6 días con «0 dominados» y Katakana se abría recién el día 13 (con
+   * todo lo que toca, el día 5). Ahora el módulo que espera ofrece siempre
+   * este repaso (sin insistir: es un botón, no un aviso).
+   */
+  function unlockReviewIds(m) {
+    if (!m || !m.mastery || !m.mastery.script) return [];
+    var ids = App.path.moduleKana(m).map(App.kana.cardId);
+    return App.srs.dueIds(App.progress.state.cards, App.dates.today(), 'kana:').filter(function (id) { return ids.indexOf(id) !== -1; });
+  }
+
+  function unlockReview(container, id) {
+    var m = App.path.moduleById(id);
+    var due = unlockReviewIds(m).slice(0, REVIEW_BATCH);
+    if (!m || !App.path.isModuleOpen(m)) { location.replace('#/camino'); return; }
+    if (!due.length) {
+      App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
+        App.ui.backLink('#/camino', 'Volver al camino'),
+        h('h1', { tabindex: '-1' }, 'Repasar ' + m.title),
+        h('p', null, 'Por hoy no hay más caracteres de ' + m.title + ' para repasar. Volverán en los próximos días, justo cuando toque.')));
+      return;
+    }
+    App.exercises.run(container, {
+      title: 'Repasar ' + m.title,
+      exercises: App.exercises.mix(due.map(App.kana.kanaFromCardId), due.length, ['leer', 'oir', 'parecidos']),
+      exitHash: '#/camino',
+      finishText: 'Volver al camino',
+      onFinish: function () {
+        App.progress.state.counters.reviews += 1;
+        App.progress.save();
+        App.achievements.check();
+        location.hash = '#/camino';
+      }
+    });
+  }
+
   function review(container, params) {
     if (params && params[0] === 'modulo') { modulePractice(container, params[1]); return; }
+    if (params && params[0] === 'abrir') { unlockReview(container, params[1]); return; }
     var due = dueAll().slice(0, REVIEW_BATCH);
     if (!due.length) {
       App.ui.clear(container).appendChild(h('div', { class: 'pantalla' },
@@ -339,7 +386,7 @@
 
   App.practice = { MODES: MODES, lessonKana: lessonKana, buildExercises: buildExercises, availableModes: availableModes,
     dueKana: dueKana, dueAll: dueAll, reviewCard: reviewCard, REVIEW_BATCH: REVIEW_BATCH,
-    canPractice: canPractice, mixModule: mixModule, moduleExercises: moduleExercises };
+    canPractice: canPractice, mixModule: mixModule, moduleExercises: moduleExercises, unlockReviewIds: unlockReviewIds };
   App.screens.lessonPractice = lessonPractice;
   App.screens.repaso = review;
 })(window.App = window.App || {});
